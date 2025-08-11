@@ -44,22 +44,28 @@ export const getPosts = async (): Promise<Post[]> => {
 export const createPost = async (
   userId: string,
   type: 'video' | 'image',
-  url: string,
+  urlOrBase64: string,
   caption: string,
   issue_type: 'environmental_hazard' | 'accident',
   latitude: number,
   longitude: number,
   location: string
 ) => {
+  let postUrl = urlOrBase64;
+
+  if (type === 'image') {
+    postUrl = await uploadImage(urlOrBase64);
+  }
+
   const { error } = await supabase.from('Post').insert({
     user_id: userId,
     type,
-    url,
+    url: postUrl,
     caption,
     issue_type,
     latitude,
     longitude,
-    location
+    location,
   });
 
   if (error) throw error;
@@ -73,4 +79,27 @@ export const getPostVotes = async (postId: string) => {
 
   if (error) throw error;
   return data;
+};
+
+import { decode } from 'base64-arraybuffer';
+
+export const uploadImage = async (base64Image: string) => {
+  const fileName = `${Date.now()}.png`;
+  const decodedImage = decode(base64Image);
+
+  const { data, error } = await supabase.storage
+    .from('images')
+    .upload(fileName, decodedImage, {
+      contentType: 'image/png',
+    });
+
+  if (error) {
+    throw error;
+  }
+
+  const { data: { publicUrl } } = supabase.storage
+    .from('images')
+    .getPublicUrl(data.path);
+
+  return publicUrl;
 };

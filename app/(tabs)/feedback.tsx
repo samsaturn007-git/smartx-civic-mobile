@@ -209,60 +209,83 @@ export default function FeedbackScreen() {
 
     setUploading(true);
     try {
-      const fileExt = media.split('.').pop();
-      const fileName = `${Date.now()}.${fileExt}`;
-      const filePath = `${user.id}/${fileName}`;
-
-      if (Platform.OS === 'web') {
-        const response = await fetch(media);
-        if (!response.ok) {
-          throw new Error('Failed to fetch media file');
-        }
-        const blob = await response.blob();
-        
-        const { error: uploadError } = await supabase.storage
-          .from('accidents')
-          .upload(filePath, blob, {
-            contentType: mediaType === 'video' ? 'video/mp4' : 'image/jpeg',
-            upsert: false
-          });
-
-        if (uploadError) throw uploadError;
-      } else {
+      let mediaUrl = '';
+      
+      if (mediaType === 'image') {
+        // For images, use our new uploadImage function
         const base64 = await FileSystem.readAsStringAsync(media, {
           encoding: FileSystem.EncodingType.Base64,
         });
+        
+        // The createPost function will handle the upload for images
+        await createPost(
+          user.id,
+          mediaType,
+          base64, // Pass base64 string directly for images
+          caption,
+          issueType,
+          location.latitude,
+          location.longitude,
+          location.address
+        );
+      } else {
+        // For videos, continue using the existing approach
+        const fileExt = media.split('.').pop();
+        const fileName = `${Date.now()}.${fileExt}`;
+        const filePath = `${user.id}/${fileName}`;
 
-        const arrayBuffer = decode(base64);
+        if (Platform.OS === 'web') {
+          const response = await fetch(media);
+          if (!response.ok) {
+            throw new Error('Failed to fetch media file');
+          }
+          const blob = await response.blob();
+          
+          const { error: uploadError } = await supabase.storage
+            .from('accidents')
+            .upload(filePath, blob, {
+              contentType: 'video/mp4',
+              upsert: false
+            });
 
-        const { error: uploadError } = await supabase.storage
-          .from('accidents')
-          .upload(filePath, arrayBuffer, {
-            contentType: mediaType === 'video' ? 'video/mp4' : 'image/jpeg',
-            upsert: false
+          if (uploadError) throw uploadError;
+        } else {
+          const base64 = await FileSystem.readAsStringAsync(media, {
+            encoding: FileSystem.EncodingType.Base64,
           });
 
-        if (uploadError) throw uploadError;
+          const arrayBuffer = decode(base64);
+
+          const { error: uploadError } = await supabase.storage
+            .from('accidents')
+            .upload(filePath, arrayBuffer, {
+              contentType: 'video/mp4',
+              upsert: false
+            });
+
+          if (uploadError) throw uploadError;
+        }
+
+        const { data } = supabase.storage
+          .from('accidents')
+          .getPublicUrl(filePath);
+
+        if (!data.publicUrl) {
+          throw new Error('Failed to get public URL for uploaded file');
+        }
+
+        // For videos, pass the URL directly
+        await createPost(
+          user.id,
+          mediaType,
+          data.publicUrl,
+          caption,
+          issueType,
+          location.latitude,
+          location.longitude,
+          location.address
+        );
       }
-
-      const { data } = supabase.storage
-        .from('accidents')
-        .getPublicUrl(filePath);
-
-      if (!data.publicUrl) {
-        throw new Error('Failed to get public URL for uploaded file');
-      }
-
-      await createPost(
-        user.id,
-        mediaType,
-        data.publicUrl,
-        caption,
-        issueType,
-        location.latitude,
-        location.longitude,
-        location.address
-      );
       
       alert('Content uploaded successfully!');
       setMedia(null);

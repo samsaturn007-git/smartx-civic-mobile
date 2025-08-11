@@ -5,10 +5,10 @@ import { useAuth } from '../../providers/AuthProvider';
 import AQIWidget from '../../components/AQIWidget';
 import WeatherWidget from '../../components/WeatherWidget';
 import CO2Widget from '../../components/CO2Widget';
-import { Picker } from '@react-native-picker/picker';
 import { fetchEnvironmentalData, type EnvironmentalData } from '../../utils/environmentalData';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import CitySelector from '../../components/CitySelector';
 
 interface User {
   id: string;
@@ -104,9 +104,9 @@ export default function Dashboard() {
   };
 
   return (
-    <View className="flex-1 bg-gray-900">
+    <View className="flex-1 bg-dark-bg">
       <LinearGradient
-        colors={['rgba(37, 99, 235, 0.2)', 'rgba(0, 0, 0, 0)']}
+        colors={['rgba(60, 27, 109, 0.5)', 'rgba(13, 13, 43, 0)']}
         style={{ position: 'absolute', width: '100%', height: 400 }}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -115,38 +115,28 @@ export default function Dashboard() {
         className="flex-1 px-5"
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E0E0E0" />
         }
       >
         {/* Header Section */}
-        <View className="pt-12 pb-6">
-          <View className="flex-row justify-between items-center mb-6">
+        <View className="pt-16 pb-8 px-5">
+          <View className="flex-row justify-between items-center mb-4 shadow-subtle-shadow">
             <View>
-              <Text className="text-blue-400 text-sm font-medium mb-1">{formattedDate}</Text>
-              <Text className="text-white text-3xl font-bold tracking-tight">
+              <Text className="text-digital-blue text-sm font-semibold tracking-wider">
+                {formattedDate}
+              </Text>
+              <Text className="text-light-text text-3xl font-bold tracking-tight">
                 Hey {user?.username || 'User'}!
               </Text>
             </View>
-            <View className="w-36">
-              <Picker
-                selectedValue={selectedCity}
-                onValueChange={handleCityChange}
-                style={{ color: '#fff' }}
-                dropdownIconColor="#fff"
-              >
-                {cities.map((city) => (
-                  <Picker.Item
-                    key={city.value}
-                    label={city.label}
-                    value={city.value}
-                    color="#000"
-                  />
-                ))}
-              </Picker>
-            </View>
+            <CitySelector
+              cities={cities}
+              selectedCity={selectedCity}
+              onCityChange={handleCityChange}
+            />
           </View>
-          <Text className="text-blue-300 text-lg font-medium">
-            Here's your environmental dashboard
+          <Text className="text-light-text/80 text-lg font-medium">
+            Your smart city dashboard is ready.
           </Text>
         </View>
 
@@ -168,35 +158,35 @@ export default function Dashboard() {
           </View>
 
           {/* Tips Section */}
-          <View className="bg-gray-800/90 p-5 rounded-xl backdrop-blur-lg shadow-xl shadow-blue-500/30">
+          <View className="bg-ambient-purple/30 p-5 rounded-2xl backdrop-blur-lg border border-digital-blue/20">
             <View className="flex-row justify-between items-center mb-4">
               <View className="flex-row items-center">
-                <MaterialCommunityIcons name="lightbulb-on" size={24} color="#60A5FA" />
-                <Text className="text-blue-300 font-semibold text-lg ml-2">Tips & Insights</Text>
+                <MaterialCommunityIcons name="lightbulb-on" size={28} color="#highlight" />
+                <Text className="text-light-text font-semibold text-xl ml-3">Smart Insights</Text>
               </View>
             </View>
-            <View className="space-y-3">
+            <View className="space-y-4">
               {environmentalData.current.co2 > 1000 ? (
                 <Tip
                   icon="window-maximize"
-                  title="Open Windows"
-                  description="CO₂ levels are high. Consider ventilating the room."
-                  color="#F87171"
+                  title="Ventilation Alert"
+                  description="CO₂ levels are high. Open windows for fresh air."
+                  color="#EF4444"
                 />
               ) : null}
               {environmentalData.current.humidity > 60 ? (
                 <Tip
                   icon="water-percent"
-                  title="High Humidity"
-                  description="Consider using a dehumidifier for comfort."
-                  color="#60A5FA"
+                  title="Humidity Check"
+                  description="High humidity detected. Consider dehumidification."
+                  color="#00A8FF"
                 />
               ) : null}
               <Tip
-                icon="lightbulb"
-                title="Energy Saving"
-                description="Current temperature is optimal for energy efficiency."
-                color="#34D399"
+                icon="leaf"
+                title="Eco-Friendly Living"
+                description="Maintain optimal conditions for energy efficiency."
+                color="#22C55E"
               />
             </View>
           </View>
@@ -216,13 +206,13 @@ function Tip({ icon, title, description, color }: {
   color: string;
 }) {
   return (
-    <View className="flex-row items-center bg-gray-700/60 p-4 rounded-xl">
-      <View style={{ backgroundColor: color + '20' }} className="p-3 rounded-xl mr-4">
-        <MaterialCommunityIcons name={icon as any} size={24} color={color} />
+    <View className="flex-row items-center bg-dark-bg/50 p-5 rounded-2xl border border-digital-blue/10">
+      <View style={{ backgroundColor: color + '20' }} className="p-4 rounded-2xl mr-5">
+        <MaterialCommunityIcons name={icon as any} size={32} color={color} />
       </View>
       <View className="flex-1">
-        <Text className="text-white font-medium text-base">{title}</Text>
-        <Text className="text-gray-300 text-sm mt-0.5">{description}</Text>
+        <Text className="text-light-text font-semibold text-lg">{title}</Text>
+        <Text className="text-light-text/70 text-sm mt-1">{description}</Text>
       </View>
     </View>
   );

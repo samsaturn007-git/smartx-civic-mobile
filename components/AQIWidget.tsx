@@ -23,8 +23,7 @@ interface AQIWidgetProps {
 export default function AQIWidget({ data, city }: AQIWidgetProps) {
   const router = useRouter();
   const width = Dimensions.get('window').width - 40;
-  const [pressed, setPressed] = React.useState(false);
-  const scale = React.useRef(new Animated.Value(1)).current;
+  const scaleAnim = React.useRef(new Animated.Value(1)).current;
   const chartOpacity = React.useRef(new Animated.Value(0)).current;
   const chartScale = React.useRef(new Animated.Value(0.9)).current;
 
@@ -43,22 +42,6 @@ export default function AQIWidget({ data, city }: AQIWidgetProps) {
     ]).start();
   }, []);
 
-  const onPressIn = () => {
-    setPressed(true);
-    Animated.spring(scale, {
-      toValue: 0.95,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const onPressOut = () => {
-    setPressed(false);
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-    }).start();
-  };
-
   const getStatusColor = (value: number) => {
     if (value <= 50) return '#4CAF50';
     if (value <= 100) return '#FFC107';
@@ -71,46 +54,28 @@ export default function AQIWidget({ data, city }: AQIWidgetProps) {
   return (
     <Animated.View
       style={{
-        transform: [{ scale }],
+        transform: [{ scale: scaleAnim }],
         width: '100%',
-        ...Platform.select({
-          ios: {
-            shadowColor: '#2563EB',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.3,
-            shadowRadius: 8,
-          },
-          android: {
-            elevation: 8,
-          },
-        }),
       }}
     >
       <TouchableOpacity
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
         onPress={() => router.push({ pathname: '/air-quality', params: { city } })}
         activeOpacity={1}
       >
-        <View 
-          className="rounded-3xl overflow-hidden"
-          style={{
-            borderWidth: 2,
-            borderColor: '#2563EB',
-            backgroundColor: 'white'
-          }}
+        <View
+          className="rounded-3xl overflow-hidden bg-ambient-purple/30 border border-digital-blue/20 backdrop-blur-lg"
         >
           {/* Header */}
-          <View className="px-4 pt-4 flex-row justify-between items-center mb-2">
+          <View className="px-6 pt-6 flex-row justify-between items-center mb-3">
             <View>
-              <Text className="text-sky-600 font-semibold text-lg">Air Quality</Text>
-              <Text className="text-sky-600/70 text-sm">{city}</Text>
+              <Text className="text-digital-blue font-semibold text-xl">Air Quality</Text>
+              <Text className="text-light-text/70 text-sm">{city}</Text>
             </View>
-            <MaterialCommunityIcons name="air-filter" size={20} color="#2563EB" />
+            <MaterialCommunityIcons name="air-filter" size={32} color="#digital-blue" />
           </View>
 
           {/* Chart */}
-          <View className="mb-4 px-[5px]">
+          <View className="mb-4">
             <Animated.View
               style={{
                 opacity: chartOpacity,
@@ -122,93 +87,87 @@ export default function AQIWidget({ data, city }: AQIWidgetProps) {
                   labels: data.times,
                   datasets: [{
                     data: data.hourlyData,
-                    color: (opacity = 1) => `rgba(37, 99, 235, ${opacity})`,
+                    color: (opacity = 1) => `rgba(0, 168, 255, ${opacity})`,
                     strokeWidth: 3
                   }]
                 }}
-                width={width - 10}
+                width={width}
                 height={180}
                 withDots={true}
-                withInnerLines={true}
-                withOuterLines={true}
+                withInnerLines={false}
+                withOuterLines={false}
                 withVerticalLabels={true}
-                withHorizontalLabels={true}
+                withHorizontalLabels={false}
                 chartConfig={{
                   backgroundColor: 'transparent',
                   backgroundGradientFrom: 'transparent',
                   backgroundGradientTo: 'transparent',
                   decimalPlaces: 0,
-                  color: (opacity = 1) => `rgba(37, 99, 235, ${opacity})`,
-                  labelColor: (opacity = 1) => `rgba(37, 99, 235, ${opacity})`,
-                  style: {
-                    borderRadius: 0
-                  },
+                  color: (opacity = 1) => `rgba(224, 224, 224, ${opacity})`,
+                  labelColor: (opacity = 1) => `rgba(224, 224, 224, ${opacity})`,
                   propsForDots: {
                     r: "5",
                     strokeWidth: "2",
-                    stroke: "#2563EB",
-                    fill: "white"
+                    stroke: "#00A8FF",
+                    fill: "#0D0D2B"
                   },
-                  strokeWidth: 3,
                   propsForBackgroundLines: {
-                    strokeWidth: 1,
-                    stroke: "rgba(37, 99, 235, 0.1)"
+                    strokeWidth: 0,
                   },
                   propsForLabels: {
-                    fontSize: 10
+                    fontSize: 12,
+                    fill: '#E0E0E0'
                   }
                 }}
                 bezier
                 style={{
-                  marginVertical: 0,
-                  borderRadius: 0,
-                  paddingRight: 0
+                  paddingRight: 0,
                 }}
               />
             </Animated.View>
           </View>
 
           {/* Status and Prediction */}
-          <View className="px-4 mb-4">
+          <View className="px-6 pb-6">
             {/* Current AQI */}
             <View className="flex-row items-center justify-between">
               <View
                 style={{ backgroundColor: `${statusColor}30` }}
-                className="px-3 py-1.5 rounded-full"
+                className="px-5 py-2 rounded-full"
               >
-                <Text style={{ color: statusColor }} className="font-bold text-lg">
+                <Text style={{ color: statusColor }} className="font-bold text-xl">
                   {data.current}
                 </Text>
               </View>
               <View className="flex-row items-center">
                 <View
                   style={{ backgroundColor: statusColor }}
-                  className="w-2 h-2 rounded-full mr-2"
+                  className="w-3.5 h-3.5 rounded-full mr-2"
                 />
-                <Text className="text-sky-600 opacity-90">{data.status}</Text>
+                <Text className="text-light-text text-lg">{data.status}</Text>
               </View>
             </View>
 
             {/* Prediction */}
             {data.prediction && (
-              <View className="mt-3 bg-sky-50 rounded-lg p-3">
-                <Text className="text-sky-600/80 text-sm mb-2">AI Prediction</Text>
+              <View className="mt-5 bg-dark-bg/50 rounded-lg p-4">
+                <Text className="text-light-text/80 text-sm mb-2">AI Prediction</Text>
                 <View className="flex-row justify-between">
                   <View>
-                    <Text className="text-sky-600/60 text-xs">Next Hour</Text>
-                    <Text className="text-sky-600 font-semibold">
+                    <Text className="text-light-text/60 text-xs">Next Hour</Text>
+                    <Text className="text-light-text font-semibold text-base">
                       {data.prediction.nextHour} AQI
                     </Text>
                   </View>
                   <View>
-                    <Text className="text-sky-600/60 text-xs">Next Day</Text>
-                    <Text className="text-sky-600 font-semibold">
+                    <Text className="text-light-text/60 text-xs">Next Day</Text>
+                    <Text className="text-light-text font-semibold text-base">
                       {data.prediction.nextDay} AQI
                     </Text>
                   </View>
                   <View>
-                    <Text className="text-sky-600/60 text-xs">Confidence</Text>
-                    <Text className="text-sky-600 font-semibold">
+                    <Text className="text-light-text/60 text-xs">Confidence</Text>
+                    <Text className="text-light-text font-semibold text-base">
                       {Math.round(data.prediction.confidence * 100)}%
                     </Text>
                   </View>
@@ -218,8 +177,8 @@ export default function AQIWidget({ data, city }: AQIWidgetProps) {
           </View>
 
           {/* Interaction Hint */}
-          <View className="flex-row items-center justify-center pb-4 px-4">
-            <Text className="text-sky-600/75 text-xs">Tap for details</Text>
+          <View className="flex-row items-center justify-center py-4 px-4 bg-digital-blue/10">
+            <Text className="text-digital-blue/80 text-xs font-bold tracking-wider">TAP FOR MORE DETAILS</Text>
           </View>
         </View>
       </TouchableOpacity>

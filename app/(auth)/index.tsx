@@ -1,18 +1,26 @@
-import { Text, TextInput, TouchableOpacity, View, Image } from 'react-native';
-import { useRouter } from 'expo-router';
-import React from 'react';
+import { Text, TextInput, TouchableOpacity, View, Image, Alert } from 'react-native';
+import { useRouter, router } from 'expo-router';
+import React, { useEffect } from 'react';
 import { useAuth } from '@/providers/AuthProvider';
 import { Ionicons, AntDesign } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 
-export default function () {
-    const router = useRouter();
+export default function LoginScreen() {
+    // We'll keep the useRouter for other navigation
+    const hookRouter = useRouter();
     const [email, setEmail] = React.useState('');
     const [password, setPassword] = React.useState('');
     const [showPassword, setShowPassword] = React.useState(false);
     const [error, setError] = React.useState('');
     const [loading, setLoading] = React.useState(false);
-    const { signIn } = useAuth();
+    const { signIn, user } = useAuth();
+    
+    // If user is already logged in, redirect to tabs
+    useEffect(() => {
+        if (user) {
+            router.replace('/(tabs)');
+        }
+    }, [user]);
 
     return ( 
         <>
@@ -82,22 +90,47 @@ export default function () {
 
                         <TouchableOpacity
                             className="bg-[#1a1a1a] py-4 rounded-2xl mb-6 shadow-lg"
-                            onPress={async () => {
-                                try {
-                                    setError('');
-                                    setLoading(true);
-                                    const result = await signIn(email, password);
-                                    if (result.error) {
-                                        setError(result.error.message);
-                                    } else {
-                                        router.replace('/(tabs)');
-                                    }
-                                } catch (err) {
-                                    setError('An unexpected error occurred');
-                                    console.error(err);
-                                } finally {
-                                    setLoading(false);
+                            onPress={() => {
+                                // Simple approach - just handle basic validation and show loading
+                                if (!email || !password) {
+                                    Alert.alert('Error', 'Email and password are required');
+                                    return;
                                 }
+                                
+                                // Set loading and clear errors
+                                setLoading(true);
+                                setError('');
+                                
+                                // Hard timeout to ensure button doesn't stay in loading state
+                                const timeout = setTimeout(() => {
+                                    setLoading(false);
+                                }, 5000);
+                                
+                                // Call sign in function
+                                signIn(email, password)
+                                    .then(result => {
+                                        clearTimeout(timeout);
+                                        
+                                        if (result.error) {
+                                            // Show error in alert for visibility
+                                            Alert.alert(
+                                                'Sign In Failed',
+                                                result.error.message || 'Authentication failed'
+                                            );
+                                            setError(result.error.message || 'Authentication failed');
+                                        } else {
+                                            // Use the direct router import for navigation
+                                            router.replace('/(tabs)');
+                                        }
+                                    })
+                                    .catch(err => {
+                                        clearTimeout(timeout);
+                                        Alert.alert('Error', 'An unexpected error occurred');
+                                        console.error('Sign in error:', err);
+                                    })
+                                    .finally(() => {
+                                        setLoading(false);
+                                    });
                             }}
                             disabled={loading}
                             style={{

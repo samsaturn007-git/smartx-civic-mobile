@@ -336,12 +336,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
+    console.log('Sign in attempt started for:', email);
+    
     try {
+      // Simple direct authentication call
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
-
+      
       if (error) {
         console.error('Sign in error:', error.message);
         return { error };
@@ -352,33 +355,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: new Error('Authentication failed') as AuthError };
       }
 
-      const username = data.session.user.user_metadata.username || data.session.user.email?.split('@')[0];
-      const success = await createOrUpdateUser(data.session.user, username);
-
-      if (!success) {
-        await supabase.auth.signOut();
-        await AsyncStorage.removeItem(STORAGE_KEY);
-        return {
-          error: {
-            name: 'Database Error',
-            message: 'Failed to create/update user profile',
-            status: 500
-          } as AuthError
-        };
-      }
-
+      // Get username from metadata or email
+      const username = data.session.user.user_metadata?.username ||
+                       data.session.user.email?.split('@')[0] ||
+                       'user';
+      
+      // Create simplified user object
       const userData = {
         ...data.session.user,
         username: username
       };
 
-      await persistAuthState({ user: userData });
+      // Update state first for immediate UI response
       setUser(userData);
+      
+      // Then handle persistence and database updates
+      try {
+        // Store in AsyncStorage
+        await persistAuthState({ user: userData });
+        
+        // Update database record (but don't block sign-in on this)
+        createOrUpdateUser(data.session.user, username)
+          .catch(err => console.error('Error updating user record:', err));
+          
+        console.log('Sign in successful');
+      } catch (storageError) {
+        console.error('Error persisting auth state:', storageError);
+        // Continue anyway since user state is already updated
+      }
 
       return { error: null };
     } catch (err) {
       console.error('Unexpected error during sign in:', err);
-      return { error: err as AuthError };
+      return { error: new Error('Authentication failed') as AuthError };
     }
   };
 

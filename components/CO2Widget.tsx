@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 interface CO2Data {
@@ -48,6 +48,7 @@ export default function CO2Widget({ data, city }: CO2WidgetProps) {
   const statusColor = getStatusColor(data.current);
   const statusText = getStatusText(data.current);
   const tips = getTips(data.current);
+  const scaleAnim = React.useRef(new Animated.Value(1)).current;
 
   // Get last 4 hours of data based on current time
   const currentHour = new Date().getHours();
@@ -58,75 +59,81 @@ export default function CO2Widget({ data, city }: CO2WidgetProps) {
   });
 
   return (
-    <View className="flex-1 bg-gray-800/80 p-4 rounded-xl backdrop-blur-lg">
-      <View className="flex-row justify-between items-center mb-4">
-        <View>
-          <View className="flex-row items-center">
-            <MaterialCommunityIcons name="molecule-co2" size={24} color={statusColor} />
-            <Text className="text-gray-400 ml-2">CO₂ Levels</Text>
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity
+        activeOpacity={1}
+        className="flex-1 bg-ambient-purple/30 p-6 rounded-3xl backdrop-blur-lg border border-digital-blue/20"
+      >
+        <View className="flex-row justify-between items-center mb-5">
+          <View>
+            <View className="flex-row items-center">
+              <MaterialCommunityIcons name="molecule-co2" size={32} color={statusColor} />
+              <Text className="text-light-text ml-4 text-xl font-semibold">CO₂ Levels</Text>
+            </View>
+            <Text className="text-light-text/70 text-sm ml-12">{city}</Text>
           </View>
-          <Text className="text-gray-400/70 text-sm ml-8">{city}</Text>
-        </View>
-        <View className="bg-gray-700 px-3 py-1 rounded-full">
-          <Text style={{ color: statusColor }} className="font-bold">
-            {data.current} ppm
-          </Text>
-        </View>
-      </View>
-
-      <View className="bg-gray-700/50 p-3 rounded-lg mb-3">
-        <Text className="text-gray-400 text-sm mb-1">Current Status</Text>
-        <View className="flex-row justify-between items-center">
-          <Text className="text-white text-lg font-semibold">{statusText}</Text>
-          <View style={{ backgroundColor: statusColor + '20' }} className="px-3 py-1 rounded-full">
-            <Text style={{ color: statusColor }} className="font-medium">
-              {data.current > 1000 ? 'Ventilation needed' : 'Normal range'}
+          <View className="bg-dark-bg/50 px-5 py-2 rounded-full">
+            <Text style={{ color: statusColor }} className="font-bold text-lg">
+              {data.current} ppm
             </Text>
           </View>
         </View>
-      </View>
 
-      <View className="flex-row justify-between items-center mt-2 mb-3">
-        {recentData.map((value, index) => (
-          <View key={index} className="items-center">
-            <Text className="text-gray-400 text-xs mb-1">{recentTimes[index]}</Text>
-            <View 
-              style={{ 
-                height: 60,
-                backgroundColor: getStatusColor(value) + '20'
-              }} 
-              className="w-12 rounded-lg justify-end mb-1"
-            >
-              <View 
-                style={{ 
-                  height: `${(value / 2000) * 100}%`,
-                  backgroundColor: getStatusColor(value)
-                }} 
-                className="rounded-lg"
-              />
-            </View>
-            <Text className="text-gray-400 text-xs">{value}</Text>
-          </View>
-        ))}
-      </View>
-
-      <View className="bg-gray-700/50 p-3 rounded-lg">
-        <Text className="text-gray-400 text-sm mb-2">Recommendations</Text>
-        <View className="space-y-1">
-          {tips.map((tip, index) => (
-            <View key={index} className="flex-row items-center">
-              <MaterialCommunityIcons 
-                name="circle-small" 
-                size={20} 
-                color={statusColor} 
-              />
-              <Text className="text-gray-400 text-sm flex-1">
-                {tip}
+        <View className="bg-dark-bg/50 p-5 rounded-lg mb-5">
+          <Text className="text-light-text/80 text-sm mb-2">Current Status</Text>
+          <View className="flex-row justify-between items-center">
+            <Text className="text-light-text text-xl font-semibold">{statusText}</Text>
+            <View style={{ backgroundColor: statusColor + '30' }} className="px-4 py-1.5 rounded-full">
+              <Text style={{ color: statusColor }} className="font-medium text-sm">
+                {data.current > 1000 ? 'Ventilation needed' : 'Normal range'}
               </Text>
+            </View>
+          </View>
+        </View>
+
+        <View className="flex-row justify-between items-end mt-2 mb-5">
+          {recentData.map((value, index) => (
+            <View key={index} className="items-center">
+              <Text className="text-light-text/60 text-xs mb-1">{recentTimes[index]}</Text>
+              <View
+                style={{
+                  height: 90,
+                  backgroundColor: getStatusColor(value) + '20',
+                  width: 24,
+                }}
+                className="rounded-lg justify-end mb-1 overflow-hidden"
+              >
+                <View
+                  style={{
+                    height: `${(value / 2000) * 100}%`,
+                    backgroundColor: getStatusColor(value)
+                  }}
+                  className="rounded-lg"
+                />
+              </View>
+              <Text className="text-light-text/80 text-xs">{value}</Text>
             </View>
           ))}
         </View>
-      </View>
-    </View>
+
+        <View className="bg-dark-bg/50 p-5 rounded-lg">
+          <Text className="text-light-text/80 text-sm mb-2">Recommendations</Text>
+          <View className="space-y-3">
+            {tips.map((tip, index) => (
+              <View key={index} className="flex-row items-center">
+                <MaterialCommunityIcons
+                  name="lightbulb-on-outline"
+                  size={24}
+                  color="#highlight"
+                />
+                <Text className="text-light-text/70 text-sm ml-3 flex-1">
+                  {tip}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
   );
 }

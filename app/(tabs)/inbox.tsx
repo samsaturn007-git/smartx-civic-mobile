@@ -9,4 +9,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMcpTool } from '../../hooks/useMcpTool';
 
-// ... rest of the file remains the same ...
+export default function Inbox() {
+  return (
+    <View>
+      <Text>Inbox</Text>
+    </View>
+  );
+}

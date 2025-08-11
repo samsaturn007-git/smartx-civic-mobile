@@ -12,6 +12,8 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signUp: (username: string, email: string, password: string) => Promise<{ error: AuthError | null; message?: string }>;
   signOut: () => Promise<{ error: AuthError | null }>;
+  resetPassword: (email: string) => Promise<{ error: AuthError | null; message?: string }>;
+  updatePassword: (password: string) => Promise<{ error: AuthError | null }>;
   getFollowing: (userId: string) => Promise<void>;
 }
 
@@ -24,6 +26,8 @@ const AuthContext = createContext<AuthContextType>({
   signIn: async () => ({ error: null }),
   signUp: async () => ({ error: null }),
   signOut: async () => ({ error: null }),
+  resetPassword: async () => ({ error: null }),
+  updatePassword: async () => ({ error: null }),
   getFollowing: async () => {},
 });
 
@@ -125,6 +129,89 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Function to check if session is about to expire and refresh if needed
+  const checkAndRefreshSession = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) return false;
+      
+      // Calculate time until expiration (in seconds)
+      const expiresAt = session.expires_at;
+      const currentTime = Math.floor(Date.now() / 1000);
+      
+      // Check if expiresAt is defined
+      if (!expiresAt) {
+        console.log('Session expiration time not available, refreshing to be safe');
+        // Refresh anyway if we can't determine expiration
+        const { data: { session: refreshedSession }, error } =
+          await supabase.auth.refreshSession();
+          
+        if (error) {
+          console.error('Error refreshing session:', error.message);
+          return false;
+        }
+        
+        // Update user data after refresh
+        if (refreshedSession?.user) {
+          const { data: dbUser } = await supabase
+            .from('User')
+            .select('*')
+            .eq('id', refreshedSession.user.id)
+            .single();
+
+          const userData = {
+            ...refreshedSession.user,
+            username: dbUser?.username || refreshedSession.user.email?.split('@')[0]
+          };
+
+          await persistAuthState({ user: userData });
+          setUser(userData);
+          return true;
+        }
+        return false;
+      }
+      
+      const timeUntilExpiration = expiresAt - currentTime;
+      
+      // If session expires in less than 5 minutes (300 seconds), refresh it
+      if (timeUntilExpiration < 300) {
+        console.log('Session about to expire, refreshing...');
+        const { data: { session: refreshedSession }, error } =
+          await supabase.auth.refreshSession();
+          
+        if (error) {
+          console.error('Error refreshing session:', error.message);
+          return false;
+        }
+        
+        if (refreshedSession?.user) {
+          // Get user data from our database
+          const { data: dbUser } = await supabase
+            .from('User')
+            .select('*')
+            .eq('id', refreshedSession.user.id)
+            .single();
+
+          const userData = {
+            ...refreshedSession.user,
+            username: dbUser?.username || refreshedSession.user.email?.split('@')[0]
+          };
+
+          // Persist and set user state
+          await persistAuthState({ user: userData });
+          setUser(userData);
+          return true;
+        }
+      }
+      
+      return !!session;
+    } catch (error) {
+      console.error('Error checking session:', error);
+      return false;
+    }
+  };
+
   useEffect(() => {
     // Initialize auth state from persistent storage
     const initializeAuth = async () => {
@@ -191,6 +278,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initializeAuth();
 
+    // Set up periodic session refresh (every 4 minutes)
+    const refreshInterval = setInterval(() => {
+      if (user) {
+        checkAndRefreshSession();
+      }
+    }, 4 * 60 * 1000); // 4 minutes in milliseconds
+
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log('Auth state changed:', event);
@@ -221,10 +315,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setFollowing([]);
         setFollowers([]);
         setMyFollowing([]);
+      } else if (event === 'TOKEN_REFRESHED' && session) {
+        console.log('Token refreshed automatically');
+        // Update the persisted state with the new session
+        if (user) {
+          const userData = {
+            ...session.user,
+            username: user.username
+          };
+          await persistAuthState({ user: userData });
+          setUser(userData);
+        }
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      clearInterval(refreshInterval);
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -331,6 +439,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error };
   };
 
+  const resetPassword = async (email: string) => {
+    try {
+      // Use the app's URL scheme for deep linking
+      const redirectUrl = 'exp://192.168.1.1:19000/--/update-password';
+      
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: redirectUrl,
+      });
+
+      if (error) {
+        console.error('Password reset error:', error.message);
+        return { error };
+      }
+
+      return {
+        error: null,
+        message: 'Password reset instructions have been sent to your email'
+      };
+    } catch (err) {
+      console.error('Unexpected error during password reset:', err);
+      return { error: err as AuthError };
+    }
+  };
+
+  const updatePassword = async (password: string) => {
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: password
+      });
+
+      if (error) {
+        console.error('Password update error:', error.message);
+        return { error };
+      }
+
+      return { error: null };
+    } catch (err) {
+      console.error('Unexpected error during password update:', err);
+      return { error: err as AuthError };
+    }
+  };
+
   // Fetch following data when user changes
   useEffect(() => {
     if (user?.id) {
@@ -349,6 +499,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn,
         signUp,
         signOut,
+        resetPassword,
+        updatePassword,
         getFollowing
       }}
     >

@@ -139,6 +139,13 @@ export default function () {
                             </TouchableOpacity>
                         </View>
 
+                        {/* Forgot Password Link */}
+                        <View className="flex-row justify-center items-center mb-4">
+                            <TouchableOpacity onPress={() => router.push('/reset-password')}>
+                                <Text className="text-[#ff0077] font-medium">Forgot Password?</Text>
+                            </TouchableOpacity>
+                        </View>
+
                         {/* Signup Link */}
                         <View className="flex-row justify-center items-center">
                             <Text className="text-gray-600">Don't have an account? </Text>

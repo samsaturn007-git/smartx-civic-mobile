@@ -1,18 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, Dimensions } from 'react-native';
-import Header from '@/components/header';
+import React from 'react';
+import { View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { Marker, Region, Callout } from 'react-native-maps';
-import { Picker } from '@react-native-picker/picker';
-import { supabase } from '@/utils/supabase';
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useMcpTool } from '../../hooks/useMcpTool';
+import ReusableHeader from '@/components/ReusableHeader';
 
 export default function Inbox() {
   return (
-    <View>
-      <Text>Inbox</Text>
+    <View style={{ flex: 1, backgroundColor: '#111827' }}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <ReusableHeader title="Inbox" />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: 'white', fontSize: 18 }}>Inbox</Text>
+        </View>
+      </SafeAreaView>
     </View>
   );
 }

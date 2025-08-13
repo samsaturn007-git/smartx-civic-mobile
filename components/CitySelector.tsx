@@ -11,9 +11,10 @@ interface CitySelectorProps {
   cities: City[];
   selectedCity: string;
   onCityChange: (city: string) => void;
+  compact?: boolean;
 }
 
-export default function CitySelector({ cities, selectedCity, onCityChange }: CitySelectorProps) {
+export default function CitySelector({ cities, selectedCity, onCityChange, compact = false }: CitySelectorProps) {
   const [modalVisible, setModalVisible] = useState(false);
 
   const selectedCityLabel = cities.find(c => c.value === selectedCity)?.label;
@@ -22,10 +23,24 @@ export default function CitySelector({ cities, selectedCity, onCityChange }: Cit
     <View>
       <TouchableOpacity
         onPress={() => setModalVisible(true)}
-        className="flex-row items-center bg-ambient-purple/50 rounded-full px-4 py-2"
+        className={`flex-row items-center rounded-full ${
+          compact
+            ? 'bg-gray-700/50 px-3 py-1.5 ml-2'
+            : 'bg-ambient-purple/50 px-4 py-2'
+        }`}
       >
-        <Text className="text-light-text font-semibold text-lg mr-2">{selectedCityLabel}</Text>
-        <Ionicons name="chevron-down" size={20} color="#E0E0E0" />
+        <Text className={`font-semibold mr-2 ${
+          compact
+            ? 'text-white text-sm'
+            : 'text-light-text text-lg'
+        }`}>
+          {selectedCityLabel}
+        </Text>
+        <Ionicons
+          name="chevron-down"
+          size={compact ? 16 : 20}
+          color={compact ? "#9CA3AF" : "#E0E0E0"}
+        />
       </TouchableOpacity>
 
       <Modal

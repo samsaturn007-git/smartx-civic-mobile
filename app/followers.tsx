@@ -3,7 +3,7 @@ import React from 'react';
 import { useAuth } from '@/providers/AuthProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import Header from '@/components/header';
+import ReusableHeader from '@/components/ReusableHeader';
 
 
 
@@ -13,7 +13,7 @@ export default function () {
 
     return (
         <SafeAreaView className='flex-1 top-5'>
-            <Header title='Followers' goBack color='black' />
+            <ReusableHeader title='Followers' goBack />
             <FlatList
                 data={followers}
                 renderItem={({ item }) => (

@@ -1,5 +1,5 @@
 import {Text, View, SafeAreaView, TextInput, TouchableOpacity,Image,FlatList} from 'react-native';
-import Header from '@/components/header';
+import ReusableHeader from '@/components/ReusableHeader';
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons'
 import { supabase } from '@/utils/supabase';
@@ -23,7 +23,7 @@ export default function() {
 
   return (
     <SafeAreaView className='flex-1 top-5'>
-        <Header title= 'Search' color='black' goBack/>
+        <ReusableHeader title='Search' goBack/>
         <View className='flex-row gap-2  mx-2 mt-5'>
             <TextInput
                 className='flex-1 bg-white p-4 rounded-3xl border border-gray-300'

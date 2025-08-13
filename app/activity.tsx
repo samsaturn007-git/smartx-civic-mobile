@@ -1,7 +1,7 @@
 import React from 'react';
 import { SafeAreaView, FlatList, View, Text, Image } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
-import Header from '@/components/header';
+import ReusableHeader from '@/components/ReusableHeader';
 import { supabase } from '@/utils/supabase';
 
 interface User {
@@ -47,7 +47,7 @@ export default function Activity() {
 
   return (
     <SafeAreaView className='flex-1 top-5'>
-      <Header title='Followers' goBack color='black' />
+      <ReusableHeader title='Activity' goBack />
       <FlatList
         data={activity}
         renderItem={({ item }) => (

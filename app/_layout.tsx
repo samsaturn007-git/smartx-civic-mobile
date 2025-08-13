@@ -8,6 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 import "../global.css";
 import { AuthProvider } from '@/providers/AuthProvider';
+import { CityProvider } from '@/providers/CityProvider';
+import { EmergencyMapProvider } from '@/providers/EmergencyMapProvider';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -31,7 +33,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style="light" />
+          <CityProvider>
+            <EmergencyMapProvider>
+              <StatusBar style="light" />
           <Stack
             screenOptions={{
               headerShown: false,
@@ -50,6 +54,8 @@ export default function RootLayout() {
             <Stack.Screen name="camera" options={{headerShown: false}} />
             <Stack.Screen name="+not-found" />
           </Stack>
+            </EmergencyMapProvider>
+          </CityProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

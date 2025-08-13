@@ -19,45 +19,54 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#000',
         headerShown: false,
-      }}>
+        tabBarStyle: {
+          backgroundColor: '#0B1220',
+          borderTopColor: 'rgba(255,255,255,0.08)',
+          height: 60,
+        },
+        tabBarActiveTintColor: '#8B5CF6',
+        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarLabelStyle: {
+          fontSize: 12,
+          marginBottom: 6,
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({focused}) => <Ionicons name={focused ? "home-sharp" : "home-outline"} size={24} color="black" />,
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'home-sharp' : 'home-outline'} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="feedback"
         options={{
           title: 'Issues',
-          tabBarIcon: ({focused}) => <Ionicons name={focused ? "hand-left" : "hand-left-outline"} size={24} color="black" />,
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'hand-left' : 'hand-left-outline'} size={24} color={color} />
+          ),
         }}
-      />
-      <Tabs.Screen
-        name="camera"
-        options={{
-          title: '',
-          tabBarIcon: () => 
-            <View className='flex-1 items-center justify-center'>
-              <Ionicons name="add-circle" size={30} color="black" />
-            </View>,
-          }}
       />
       <Tabs.Screen
         name="emergency"
         options={{
           title: 'Emergency',
-          tabBarIcon: ({focused}) => <Ionicons name={focused ? "alert-circle" : "alert-circle-outline"} size={24} color="black" />,
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'alert-circle' : 'alert-circle-outline'} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({focused}) => <Ionicons name={focused ? "person" : "person-outline"} size={24} color="black" />,
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color} />
+          ),
         }}
       />
     </Tabs>

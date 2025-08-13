@@ -5,6 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { User, AuthError } from '@supabase/supabase-js';
 import { supabase } from '@/utils/supabase';
 import { Picker } from '@react-native-picker/picker';
+import ReusableHeader from './ReusableHeader';
 
 interface ProfileSettings {
   gender: 'Female' | 'Male' | null;
@@ -96,11 +97,12 @@ export default function Profile({ user, signOut }: ProfileProps) {
 
   return (
     <SafeAreaView className="flex-1 bg-gray-900">
+      <ReusableHeader title="Profile" />
       <LinearGradient
         colors={['rgba(0,0,0,0.8)', 'rgba(0,0,0,0.6)']}
         className="flex-1 px-6"
       >
-        <Text className="text-white text-3xl font-bold mt-12 mb-4">
+        <Text className="text-white text-3xl font-bold mt-8 mb-4">
           Profile type
         </Text>
         <Text className="text-gray-400 mb-8">

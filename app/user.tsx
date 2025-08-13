@@ -1,7 +1,7 @@
 import { Text, SafeAreaView } from 'react-native';
 import React from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import Header from '@/components/header';
+import ReusableHeader from '@/components/ReusableHeader';
 import { supabase } from '@/utils/supabase';
 import Profile from '@/components/profile';
 import { useAuth } from '@/providers/AuthProvider';
@@ -79,14 +79,14 @@ export default function UserProfile() {
   if (!user) {
     return (
       <SafeAreaView className='flex-1'>
-        <Header title="Loading..." color="black" goBack />
+        <ReusableHeader title="Loading..." goBack />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView className='flex-1'>
-      <Header title={user.username} color="black" goBack />
+      <ReusableHeader title={user.username} goBack />
       <Profile
         user={user}
         following={following}

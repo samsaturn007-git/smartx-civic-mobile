@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, Animated } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, Animated, Dimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 interface CO2Data {
   current: number;
@@ -45,10 +46,82 @@ const getTips = (value: number) => {
 };
 
 export default function CO2Widget({ data, city }: CO2WidgetProps) {
-  const statusColor = getStatusColor(data.current);
-  const statusText = getStatusText(data.current);
-  const tips = getTips(data.current);
-  const scaleAnim = React.useRef(new Animated.Value(1)).current;
+  // Validate CO2 data to prevent NaN values
+  const safeCO2Value = typeof data.current === 'number' && !isNaN(data.current) && isFinite(data.current) ? data.current : 450;
+
+  const statusColor = getStatusColor(safeCO2Value);
+  const statusText = getStatusText(safeCO2Value);
+  const tips = getTips(safeCO2Value);
+  const [showTips, setShowTips] = useState(false);
+
+  // Animation refs
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+  const co2CounterAnim = useRef(new Animated.Value(0)).current;
+  const progressAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const rotateAnim = useRef(new Animated.Value(0)).current;
+
+  // Entry animations
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        tension: 50,
+        friction: 8,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    // CO2 counter animation
+    Animated.timing(co2CounterAnim, {
+      toValue: safeCO2Value,
+      duration: 2000,
+      useNativeDriver: false,
+    }).start();
+
+    // Progress animation
+    Animated.timing(progressAnim, {
+      toValue: Math.min(safeCO2Value / 2000, 1), // Max 2000 ppm
+      duration: 2500,
+      useNativeDriver: false,
+    }).start();
+  }, [safeCO2Value]);
+
+  // Pulse animation for high CO2
+  useEffect(() => {
+    if (safeCO2Value > 1000) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 1.05,
+            duration: 1200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1200,
+            useNativeDriver: true,
+          }),
+        ])
+      ).start();
+    }
+  }, [safeCO2Value]);
+
+  // Tips toggle animation
+  useEffect(() => {
+    Animated.timing(rotateAnim, {
+      toValue: showTips ? 1 : 0,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+  }, [showTips]);
 
   // Get last 4 hours of data based on current time
   const currentHour = new Date().getHours();
@@ -74,7 +147,7 @@ export default function CO2Widget({ data, city }: CO2WidgetProps) {
           </View>
           <View className="bg-dark-bg/50 px-5 py-2 rounded-full">
             <Text style={{ color: statusColor }} className="font-bold text-lg">
-              {data.current} ppm
+              {safeCO2Value} ppm
             </Text>
           </View>
         </View>
@@ -85,7 +158,7 @@ export default function CO2Widget({ data, city }: CO2WidgetProps) {
             <Text className="text-light-text text-xl font-semibold">{statusText}</Text>
             <View style={{ backgroundColor: statusColor + '30' }} className="px-4 py-1.5 rounded-full">
               <Text style={{ color: statusColor }} className="font-medium text-sm">
-                {data.current > 1000 ? 'Ventilation needed' : 'Normal range'}
+                {safeCO2Value > 1000 ? 'Ventilation needed' : 'Normal range'}
               </Text>
             </View>
           </View>

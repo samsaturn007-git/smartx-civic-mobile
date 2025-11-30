@@ -69,8 +69,8 @@ export default function Dashboard() {
       setError(null);
 
       const data = await fetchEnhancedEnvironmentalData(selectedCity);
-      console.log('Fetched environmental data:', data);
-      console.log('Temperature value:', data.current.temperature, typeof data.current.temperature);
+      // console.log('Fetched environmental data:', data);
+      // console.log('Temperature value:', data.current.temperature, typeof data.current.temperature);
       setEnvironmentalData(data);
 
       // Content is now always visible - no fade animations needed
@@ -80,7 +80,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [selectedCity, fadeAnim, slideAnim, headerOpacity]);
+  }, [selectedCity]);
 
   useEffect(() => {
     fetchData();
@@ -222,7 +222,7 @@ export default function Dashboard() {
     }
 
     // Always return fallback instead of NaN
-    console.log(`Using fallback value ${fallback} for invalid data:`, value);
+    // console.log(`Using fallback value ${fallback} for invalid data:`, value);
     return fallback;
   };
 
@@ -241,7 +241,7 @@ export default function Dashboard() {
     visibility: getSafeValue(environmentalData!.current.visibility, 10),
     dewPoint: Math.round(getSafeValue(environmentalData!.current.dewPoint, 20)),
     condition: getSafeValue(environmentalData!.current.temperature, 28) > 30 ? 'sunny' :
-               getSafeValue(environmentalData!.current.cloudCover, 50) > 70 ? 'cloudy' : 'partly-cloudy',
+      getSafeValue(environmentalData!.current.cloudCover, 50) > 70 ? 'cloudy' : 'partly-cloudy',
     chanceOfRain: getSafeValue(environmentalData!.current.rainChance, 25),
     precipitation: getSafeValue(environmentalData!.current.precipitation, 0),
     cloudCover: getSafeValue(environmentalData!.current.cloudCover, 50),
@@ -254,8 +254,8 @@ export default function Dashboard() {
   const co2Data = {
     current: getSafeValue(environmentalData!.current.co2, 450),
     status: getSafeValue(environmentalData!.current.co2, 450) < 400 ? 'Excellent' :
-            getSafeValue(environmentalData!.current.co2, 450) < 600 ? 'Good' :
-            getSafeValue(environmentalData!.current.co2, 450) < 1000 ? 'Moderate' : 'Poor',
+      getSafeValue(environmentalData!.current.co2, 450) < 600 ? 'Good' :
+        getSafeValue(environmentalData!.current.co2, 450) < 1000 ? 'Moderate' : 'Poor',
     hourlyData: environmentalData!.hourly.map(h => getSafeValue(h.co2, 450)),
     times: environmentalData!.hourly.map(h => h.hour || '00:00')
   };
@@ -274,8 +274,8 @@ export default function Dashboard() {
     breakdown: environmentalData!.detailed.airQualityBreakdown,
   };
 
-  console.log('Home - Selected city:', selectedCity);
-  console.log('Home - AQI data for city:', airQualityData.current, airQualityData.hourlyData.slice(0, 5));
+  // console.log('Home - Selected city:', selectedCity);
+  // console.log('Home - AQI data for city:', airQualityData.current, airQualityData.hourlyData.slice(0, 5));
 
   // Use calculated environmental score from enhanced data
   const environmentalScore = getSafeValue(environmentalData!.detailed.environmentalHealth.overallScore, 75);
@@ -396,22 +396,22 @@ export default function Dashboard() {
             {/* Real-Time Metrics */}
             <RealTimeMetrics
               data={{
-                temperature: getSafeValue(environmentalData.current.temperature, 28),
-                humidity: getSafeValue(environmentalData.current.humidity, 65),
-                pressure: getSafeValue(environmentalData.current.pressure, 1013),
-                windSpeed: getSafeValue(environmentalData.current.windSpeed, 10),
-                uvIndex: getSafeValue(environmentalData.current.uvIndex, 5),
-                visibility: getSafeValue(environmentalData.current.visibility, 10),
-                rainChance: getSafeValue(environmentalData.current.rainChance, 25),
-                co2: getSafeValue(environmentalData.current.co2, 450),
-                noise: getSafeValue(environmentalData.current.noise, 55),
-                lightPollution: getSafeValue(environmentalData.current.lightPollution, 60),
+                temperature: getSafeValue(environmentalData!.current.temperature, 28),
+                humidity: getSafeValue(environmentalData!.current.humidity, 65),
+                pressure: getSafeValue(environmentalData!.current.pressure, 1013),
+                windSpeed: getSafeValue(environmentalData!.current.windSpeed, 10),
+                uvIndex: getSafeValue(environmentalData!.current.uvIndex, 5),
+                visibility: getSafeValue(environmentalData!.current.visibility, 10),
+                rainChance: getSafeValue(environmentalData!.current.rainChance, 25),
+                co2: getSafeValue(environmentalData!.current.co2, 450),
+                noise: getSafeValue(environmentalData!.current.noise, 55),
+                lightPollution: getSafeValue(environmentalData!.current.lightPollution, 60),
                 aqi: {
-                  value: getSafeValue(environmentalData.current.aqi.value, 85),
-                  pm25: getSafeValue(environmentalData.current.aqi.pm25, 25),
-                  pm10: getSafeValue(environmentalData.current.aqi.pm10, 50),
-                  o3: getSafeValue(environmentalData.current.aqi.o3, 80),
-                  no2: getSafeValue(environmentalData.current.aqi.no2, 40),
+                  value: getSafeValue(environmentalData!.current.aqi.value, 85),
+                  pm25: getSafeValue(environmentalData!.current.aqi.pm25, 25),
+                  pm10: getSafeValue(environmentalData!.current.aqi.pm10, 50),
+                  o3: getSafeValue(environmentalData!.current.aqi.o3, 80),
+                  no2: getSafeValue(environmentalData!.current.aqi.no2, 40),
                 },
               }}
               city={selectedCityLabel}
@@ -484,9 +484,9 @@ export default function Dashboard() {
                       }),
                     },
                   ],
+                  backgroundColor: 'rgba(31, 41, 55, 0.98)',
                 }}
                 className="bg-gray-800 backdrop-blur-lg rounded-3xl border border-gray-600/70 overflow-hidden"
-                style={{ backgroundColor: 'rgba(31, 41, 55, 0.98)' }}
               >
                 <LinearGradient
                   colors={['rgba(139, 92, 246, 0.1)', 'rgba(59, 130, 246, 0.05)', 'transparent']}
@@ -505,9 +505,8 @@ export default function Dashboard() {
                     <TouchableOpacity
                       key={city.value}
                       onPress={() => handleCitySelect(city.value)}
-                      className={`px-6 py-4 border-b border-gray-600/30 ${
-                        city.value === selectedCity ? 'bg-purple-600/30' : ''
-                      }`}
+                      className={`px-6 py-4 border-b border-gray-600/30 ${city.value === selectedCity ? 'bg-purple-600/30' : ''
+                        }`}
                       style={city.value === selectedCity ? { backgroundColor: 'rgba(139, 92, 246, 0.3)' } : {}}
                       activeOpacity={0.7}
                     >
@@ -519,9 +518,8 @@ export default function Dashboard() {
                             color={city.value === selectedCity ? "#8B5CF6" : "#6B7280"}
                           />
                           <Text
-                            className={`ml-3 text-lg font-medium ${
-                              city.value === selectedCity ? 'text-purple-400' : 'text-white'
-                            }`}
+                            className={`ml-3 text-lg font-medium ${city.value === selectedCity ? 'text-purple-400' : 'text-white'
+                              }`}
                           >
                             {city.label}
                           </Text>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, Dimensions, Animated, Platform } from 'react-native';
 import { LineChart } from 'react-native-chart-kit';
 import { useRouter } from 'expo-router';
@@ -34,40 +34,40 @@ interface AQIWidgetProps {
   city: string;
 }
 
+// Validate AQI data - always return valid numbers, never NaN
+const validateAQIValue = (value: any, fallback: number): number => {
+  // Handle number values
+  if (typeof value === 'number') {
+    if (isNaN(value) || !isFinite(value)) {
+      console.log(`Invalid AQI number ${value}, using fallback ${fallback}`);
+      return fallback;
+    }
+    return Math.round(value);
+  }
+
+  // Handle string values
+  if (typeof value === 'string') {
+    const parsed = parseFloat(value);
+    if (isNaN(parsed) || !isFinite(parsed)) {
+      console.log(`Invalid AQI string "${value}", using fallback ${fallback}`);
+      return fallback;
+    }
+    return Math.round(parsed);
+  }
+
+  // Handle null, undefined, or other types
+  // console.log(`Invalid AQI value type ${typeof value}, using fallback ${fallback}`);
+  return fallback;
+};
+
 export default function AQIWidget({ data, city }: AQIWidgetProps) {
   const router = useRouter();
   const width = Dimensions.get('window').width - 40;
   const [showChart, setShowChart] = useState(true); // Show chart by default
   const [chartKey, setChartKey] = useState(0); // Force chart re-render
 
-  // Validate AQI data - always return valid numbers, never NaN
-  const validateAQIValue = (value: any, fallback: number): number => {
-    // Handle number values
-    if (typeof value === 'number') {
-      if (isNaN(value) || !isFinite(value)) {
-        console.log(`Invalid AQI number ${value}, using fallback ${fallback}`);
-        return fallback;
-      }
-      return Math.round(value);
-    }
-
-    // Handle string values
-    if (typeof value === 'string') {
-      const parsed = parseFloat(value);
-      if (isNaN(parsed) || !isFinite(parsed)) {
-        console.log(`Invalid AQI string "${value}", using fallback ${fallback}`);
-        return fallback;
-      }
-      return Math.round(parsed);
-    }
-
-    // Handle null, undefined, or other types
-    console.log(`Invalid AQI value type ${typeof value}, using fallback ${fallback}`);
-    return fallback;
-  };
-
   // Create safe data object with validated values
-  const safeData = {
+  const safeData = useMemo(() => ({
     current: validateAQIValue(data.current, 85),
     status: data.status || 'Moderate',
     pm25: validateAQIValue(data.pm25, 25),
@@ -80,12 +80,12 @@ export default function AQIWidget({ data, city }: AQIWidgetProps) {
     times: data.times || Array.from({ length: 12 }, (_, i) => `${i}:00`),
     breakdown: data.breakdown,
     prediction: data.prediction,
-  };
+  }), [data]);
 
-  console.log('AQI Widget - City:', city);
-  console.log('AQI Widget - Raw data:', data);
-  console.log('AQI Widget - Safe data:', safeData);
-  console.log('AQI Widget - Hourly data:', safeData.hourlyData);
+  // console.log('AQI Widget - City:', city);
+  // console.log('AQI Widget - Raw data:', data);
+  // console.log('AQI Widget - Safe data:', safeData);
+  // console.log('AQI Widget - Hourly data:', safeData.hourlyData);
 
   // Helper function to get AQI color
   const getAQIColor = (aqi: number) => {
@@ -198,9 +198,9 @@ export default function AQIWidget({ data, city }: AQIWidgetProps) {
 
   // Force chart re-render when city or data changes
   useEffect(() => {
-    console.log('AQI Widget - City changed, updating chart for:', city);
+    // console.log('AQI Widget - City changed, updating chart for:', city);
     setChartKey(prev => prev + 1);
-  }, [city, safeData.current, safeData.hourlyData]);
+  }, [city, safeData.hourlyData]);
 
   const getStatusColor = (value: number) => {
     if (value <= 50) return '#4CAF50';

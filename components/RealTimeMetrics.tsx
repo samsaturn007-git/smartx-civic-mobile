@@ -74,8 +74,8 @@ export default function RealTimeMetrics({ data, city }: RealTimeMetricsProps) {
     }
   };
 
-  console.log('RealTimeMetrics - Original data:', data);
-  console.log('RealTimeMetrics - Safe data:', safeData);
+  // console.log('RealTimeMetrics - Original data:', data);
+  // console.log('RealTimeMetrics - Safe data:', safeData);
 
   useEffect(() => {
     Animated.parallel([
@@ -243,12 +243,12 @@ export default function RealTimeMetrics({ data, city }: RealTimeMetricsProps) {
 }
 
 // Individual Metric Card Component
-function MetricCard({ 
-  metric, 
-  delay 
-}: { 
-  metric: MetricData; 
-  delay: number; 
+function MetricCard({
+  metric,
+  delay
+}: {
+  metric: MetricData;
+  delay: number;
 }) {
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -287,14 +287,14 @@ function MetricCard({
       >
         <View className="items-center">
           {/* Icon */}
-          <View 
+          <View
             className="w-12 h-12 rounded-xl items-center justify-center mb-3"
             style={{ backgroundColor: metric.color + '20' }}
           >
-            <MaterialCommunityIcons 
-              name={metric.icon as any} 
-              size={24} 
-              color={metric.color} 
+            <MaterialCommunityIcons
+              name={metric.icon as any}
+              size={24}
+              color={metric.color}
             />
           </View>
 
@@ -322,11 +322,11 @@ function MetricCard({
 
           {/* Status */}
           {metric.status && (
-            <View 
+            <View
               className="px-2 py-1 rounded-full"
               style={{ backgroundColor: metric.color + '20' }}
             >
-              <Text 
+              <Text
                 className="text-xs font-medium"
                 style={{ color: metric.color }}
               >

@@ -4,7 +4,7 @@ export interface RealTimeEnvironmentalData {
   id: string;
   city: string;
   timestamp: string;
-  
+
   // Air Quality
   aqi: {
     value: number;
@@ -16,7 +16,7 @@ export interface RealTimeEnvironmentalData {
     so2: number;
     co: number;
   };
-  
+
   // Weather
   temperature: number;
   humidity: number;
@@ -26,17 +26,17 @@ export interface RealTimeEnvironmentalData {
   uvIndex: number;
   visibility: number;
   dewPoint: number;
-  
+
   // Precipitation
   rainChance: number;
   precipitation: number;
   cloudCover: number;
-  
+
   // Additional Metrics
   co2: number;
   noise: number;
   lightPollution: number;
-  
+
   // Forecast
   hourlyForecast: HourlyForecast[];
   dailyForecast: DailyForecast[];
@@ -75,7 +75,7 @@ const CITY_COORDINATES = {
 // Simulate real-time data with realistic variations
 const generateRealisticData = (city: string): RealTimeEnvironmentalData => {
   const normalizedCity = city.toLowerCase().trim();
-  console.log('Generating data for city:', normalizedCity);
+  // console.log('Generating data for city:', normalizedCity);
 
   const coords = CITY_COORDINATES[normalizedCity as keyof typeof CITY_COORDINATES];
   const now = new Date();
@@ -92,8 +92,8 @@ const generateRealisticData = (city: string): RealTimeEnvironmentalData => {
   };
 
   const factors = cityFactors[normalizedCity as keyof typeof cityFactors] || cityFactors.pune;
-  console.log('Using factors for city:', normalizedCity, factors);
-  
+  // console.log('Using factors for city:', normalizedCity, factors);
+
   // Time-based variations
   const timeVariation = Math.sin((hour / 24) * 2 * Math.PI);
   const randomVariation = (Math.random() - 0.5) * 0.2;
@@ -115,12 +115,12 @@ const generateRealisticData = (city: string): RealTimeEnvironmentalData => {
     if (aqi <= 300) return 'Very Unhealthy';
     return 'Hazardous';
   };
-  
+
   // Generate hourly forecast
   const hourlyForecast: HourlyForecast[] = Array.from({ length: 24 }, (_, i) => {
     const forecastHour = (hour + i) % 24;
     const hourVariation = Math.sin((forecastHour / 24) * 2 * Math.PI);
-    
+
     return {
       hour: `${forecastHour.toString().padStart(2, '0')}:00`,
       temperature: Math.round(safeFactors.tempBase + hourVariation * 5 + (Math.random() - 0.5) * 3),
@@ -131,13 +131,13 @@ const generateRealisticData = (city: string): RealTimeEnvironmentalData => {
       windSpeed: Math.round(Math.max(0, 8 + hourVariation * 5 + (Math.random() - 0.5) * 4)),
     };
   });
-  
+
   // Generate daily forecast
   const dailyForecast: DailyForecast[] = Array.from({ length: 7 }, (_, i) => {
     const date = new Date();
     date.setDate(date.getDate() + i);
     const dayVariation = Math.sin((i / 7) * 2 * Math.PI);
-    
+
     return {
       date: date.toISOString().split('T')[0],
       tempHigh: Math.round(safeFactors.tempBase + 5 + dayVariation * 3),
@@ -148,7 +148,7 @@ const generateRealisticData = (city: string): RealTimeEnvironmentalData => {
       uvIndex: Math.round(Math.max(0, 6 + dayVariation * 3)),
     };
   });
-  
+
   // Validation function to ensure no NaN values
   const validateNumber = (value: number, fallback: number): number => {
     return isNaN(value) || !isFinite(value) ? fallback : value;
@@ -158,7 +158,7 @@ const generateRealisticData = (city: string): RealTimeEnvironmentalData => {
     id: `${normalizedCity}_${now.getTime()}`,
     city: normalizedCity,
     timestamp: now.toISOString(),
-    
+
     aqi: {
       value: validateNumber(Math.round(aqiValue), 85),
       category: getAQICategory(aqiValue),
@@ -186,18 +186,18 @@ const generateRealisticData = (city: string): RealTimeEnvironmentalData => {
     co2: validateNumber(Math.round(400 + timeVariation * 300 + randomVariation * 200), 450),
     noise: validateNumber(Math.round(Math.max(30, 55 + timeVariation * 15 + randomVariation * 10)), 55),
     lightPollution: validateNumber(Math.round(Math.max(0, 60 + timeVariation * 30 + randomVariation * 20)), 60),
-    
+
     hourlyForecast,
     dailyForecast,
   };
 
-  console.log('Generated data sample:', {
-    city: result.city,
-    temperature: result.temperature,
-    humidity: result.humidity,
-    aqi: result.aqi.value,
-    co2: result.co2
-  });
+  // console.log('Generated data sample:', {
+  //   city: result.city,
+  //   temperature: result.temperature,
+  //   humidity: result.humidity,
+  //   aqi: result.aqi.value,
+  //   co2: result.co2
+  // });
 
   return result;
 };
@@ -209,20 +209,20 @@ const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 export const fetchRealTimeEnvironmentalData = async (city: string): Promise<RealTimeEnvironmentalData> => {
   const cacheKey = city.toLowerCase();
   const cached = dataCache.get(cacheKey);
-  
+
   // Return cached data if still fresh
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
     return cached.data;
   }
-  
+
   try {
     // In a real implementation, you would call actual APIs here
     // For now, we'll generate realistic simulated data
     const data = generateRealisticData(city.toLowerCase());
-    
+
     // Store in cache
     dataCache.set(cacheKey, { data, timestamp: Date.now() });
-    
+
     // Optionally store in Supabase for historical data (temporarily disabled)
     // await supabase
     //   .from('environmental_data')
@@ -231,16 +231,16 @@ export const fetchRealTimeEnvironmentalData = async (city: string): Promise<Real
     //     data: data,
     //     updated_at: new Date().toISOString(),
     //   });
-    
+
     return data;
   } catch (error) {
     console.error('Error fetching environmental data:', error);
-    
+
     // Return cached data if available, even if stale
     if (cached) {
       return cached.data;
     }
-    
+
     // Fallback to generated data
     return generateRealisticData(city.toLowerCase());
   }
@@ -259,6 +259,6 @@ export const subscribeToEnvironmentalUpdates = (
       console.error('Error in real-time update:', error);
     }
   }, 60000); // Update every minute
-  
+
   return () => clearInterval(interval);
 };

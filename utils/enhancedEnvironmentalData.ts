@@ -8,17 +8,17 @@ export interface EnhancedEnvironmentalData {
     humidity: number;
     pressure: number;
     dewPoint: number;
-    
+
     // Wind
     windSpeed: number;
     windDirection: number;
     windGust?: number;
-    
+
     // Precipitation
     rainChance: number;
     precipitation: number;
     cloudCover: number;
-    
+
     // Air Quality
     aqi: {
       value: number;
@@ -30,19 +30,19 @@ export interface EnhancedEnvironmentalData {
       so2: number;
       co: number;
     };
-    
+
     // Environmental
     co2: number;
     uvIndex: number;
     visibility: number;
     noise: number;
     lightPollution: number;
-    
+
     // Meta
     timestamp: string;
     city: string;
   };
-  
+
   hourly: Array<{
     hour: string;
     temperature: number;
@@ -53,7 +53,7 @@ export interface EnhancedEnvironmentalData {
     windSpeed: number;
     uvIndex?: number;
   }>;
-  
+
   daily: Array<{
     date: string;
     tempHigh: number;
@@ -64,7 +64,7 @@ export interface EnhancedEnvironmentalData {
     uvIndex: number;
     windSpeed?: number;
   }>;
-  
+
   // Additional metrics for detailed view
   detailed: {
     airQualityBreakdown: {
@@ -75,14 +75,14 @@ export interface EnhancedEnvironmentalData {
       so2: { value: number; status: string; };
       co: { value: number; status: string; };
     };
-    
+
     weatherDetails: {
       feelsLike: number;
       heatIndex: number;
       windChill: number;
       barometricTrend: 'rising' | 'falling' | 'steady';
     };
-    
+
     environmentalHealth: {
       overallScore: number;
       airQualityScore: number;
@@ -111,9 +111,9 @@ const getPollutantStatus = (pollutant: string, value: number): string => {
     so2: [20, 80, 200, 400],
     co: [4, 9, 15, 30],
   };
-  
+
   const levels = thresholds[pollutant as keyof typeof thresholds] || [50, 100, 150, 200];
-  
+
   if (value <= levels[0]) return 'Good';
   if (value <= levels[1]) return 'Moderate';
   if (value <= levels[2]) return 'Unhealthy for Sensitive';
@@ -125,47 +125,47 @@ const calculateEnvironmentalScore = (data: RealTimeEnvironmentalData): number =>
   // Weighted scoring system
   const aqiScore = Math.max(0, 100 - data.aqi.value);
   const co2Score = Math.max(0, 100 - (data.co2 - 400) / 10);
-  const tempScore = data.temperature >= 20 && data.temperature <= 30 ? 100 : 
-                   Math.max(0, 100 - Math.abs(data.temperature - 25) * 4);
+  const tempScore = data.temperature >= 20 && data.temperature <= 30 ? 100 :
+    Math.max(0, 100 - Math.abs(data.temperature - 25) * 4);
   const humidityScore = data.humidity >= 40 && data.humidity <= 60 ? 100 :
-                       Math.max(0, 100 - Math.abs(data.humidity - 50) * 2);
-  
+    Math.max(0, 100 - Math.abs(data.humidity - 50) * 2);
+
   return Math.round((aqiScore * 0.4 + co2Score * 0.2 + tempScore * 0.2 + humidityScore * 0.2));
 };
 
 const generateRecommendations = (data: RealTimeEnvironmentalData): string[] => {
   const recommendations: string[] = [];
-  
+
   if (data.aqi.value > 100) {
     recommendations.push('Consider wearing a mask outdoors');
     recommendations.push('Limit outdoor activities');
   }
-  
+
   if (data.co2 > 1000) {
     recommendations.push('Improve indoor ventilation');
     recommendations.push('Open windows for fresh air');
   }
-  
+
   if (data.uvIndex > 7) {
     recommendations.push('Use sunscreen and protective clothing');
     recommendations.push('Seek shade during peak hours');
   }
-  
+
   if (data.humidity > 70) {
     recommendations.push('Use dehumidifier if available');
     recommendations.push('Ensure good air circulation');
   }
-  
+
   if (data.temperature > 35) {
     recommendations.push('Stay hydrated and cool');
     recommendations.push('Avoid prolonged sun exposure');
   }
-  
+
   if (recommendations.length === 0) {
     recommendations.push('Conditions are favorable for outdoor activities');
     recommendations.push('Maintain current environmental practices');
   }
-  
+
   return recommendations;
 };
 
@@ -522,7 +522,7 @@ const getHardcodedEnvironmentalData = (city: string): EnhancedEnvironmentalData 
 };
 
 export const fetchEnhancedEnvironmentalData = async (city: string): Promise<EnhancedEnvironmentalData> => {
-  console.log('Using hardcoded environmental data for city:', city);
+  // console.log('Using hardcoded environmental data for city:', city);
 
   // Always return hardcoded data to prevent NaN values
   return getHardcodedEnvironmentalData(city);

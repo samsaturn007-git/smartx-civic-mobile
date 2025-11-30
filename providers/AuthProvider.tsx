@@ -1,7 +1,12 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/utils/supabase';
 import { User, AuthError } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
+
+WebBrowser.maybeCompleteAuthSession();
 
 interface AuthContextType {
   user: User | null;
@@ -11,6 +16,7 @@ interface AuthContextType {
   myFollowing: any[];
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signUp: (username: string, email: string, password: string) => Promise<{ error: AuthError | null; message?: string }>;
+  signInWithGoogle: () => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<{ error: AuthError | null }>;
   resetPassword: (email: string) => Promise<{ error: AuthError | null; message?: string }>;
   updatePassword: (password: string) => Promise<{ error: AuthError | null }>;
@@ -25,6 +31,7 @@ const AuthContext = createContext<AuthContextType>({
   myFollowing: [],
   signIn: async () => ({ error: null }),
   signUp: async () => ({ error: null }),
+  signInWithGoogle: async () => ({ error: null }),
   signOut: async () => ({ error: null }),
   resetPassword: async () => ({ error: null }),
   updatePassword: async () => ({ error: null }),
@@ -44,7 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [followers, setFollowers] = useState<any[]>([]);
   const [myFollowing, setMyFollowing] = useState<any[]>([]);
 
-  const getFollowing = async (userId: string) => {
+  const getFollowing = useCallback(async (userId: string) => {
     try {
       // Get followers
       const { data: followersData } = await supabase
@@ -62,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data: myFollowingData } = await supabase
         .from('Follower')
         .select('*')
-        .eq('user_id', user?.id);
+        .eq('user_id', userId);
 
       setFollowers(followersData || []);
       setFollowing(followingData || []);
@@ -70,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error('Error fetching following data:', error);
     }
-  };
+  }, []);
 
   const createOrUpdateUser = async (sessionUser: User, username: string) => {
     try {
@@ -278,6 +285,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initializeAuth();
 
+    // Set up deep link listener for OAuth callback
+    const handleDeepLink = async (event: { url: string }) => {
+      console.log('Deep link received:', event.url);
+      
+      // Check if this is an OAuth callback
+      if (event.url.includes('#access_token=') || event.url.includes('?access_token=')) {
+        try {
+          let access_token: string | null = null;
+          let refresh_token: string | null = null;
+          
+          // Try to parse from hash
+          if (event.url.includes('#')) {
+            const hashPart = event.url.split('#')[1];
+            const params = new URLSearchParams(hashPart);
+            access_token = params.get('access_token');
+            refresh_token = params.get('refresh_token');
+          }
+          
+          // Fallback: try query parameters
+          if (!access_token && event.url.includes('?')) {
+            const url = new URL(event.url);
+            access_token = url.searchParams.get('access_token');
+            refresh_token = url.searchParams.get('refresh_token');
+          }
+
+          if (access_token && refresh_token) {
+            console.log('Setting session from deep link...');
+            const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+              access_token,
+              refresh_token,
+            });
+
+            if (sessionError) {
+              console.error('Error setting session from deep link:', sessionError);
+              return;
+            }
+
+            if (sessionData?.session?.user) {
+              const username = sessionData.session.user.user_metadata?.full_name ||
+                              sessionData.session.user.user_metadata?.name ||
+                              sessionData.session.user.email?.split('@')[0] ||
+                              'user';
+              
+              await createOrUpdateUser(sessionData.session.user, username);
+
+              const userData = {
+                ...sessionData.session.user,
+                username: username
+              };
+
+              await persistAuthState({ user: userData });
+              setUser(userData);
+              await getFollowing(sessionData.session.user.id);
+            }
+          }
+        } catch (error) {
+          console.error('Error handling deep link:', error);
+        }
+      }
+    };
+
+    const subscription = Linking.addEventListener('url', handleDeepLink);
+
     // Set up periodic session refresh (every 4 minutes)
     const refreshInterval = setInterval(() => {
       if (user) {
@@ -286,7 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, 4 * 60 * 1000); // 4 minutes in milliseconds
 
     // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription: authSubscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log('Auth state changed:', event);
       
       if (event === 'SIGNED_IN' && session) {
@@ -330,7 +400,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
-      subscription.unsubscribe();
+      subscription.remove();
+      authSubscription.unsubscribe();
       clearInterval(refreshInterval);
     };
   }, []);
@@ -442,6 +513,135 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInWithGoogle = async () => {
+    try {
+      console.log('Starting Google OAuth flow...');
+
+      // Use Supabase callback URL - this is what Google will accept
+      const redirectUrl = 'https://jlzygxfwayaynrwviush.supabase.co/auth/v1/callback';
+      console.log('Redirect URL:', redirectUrl);
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: Linking.createURL('/'),
+          skipBrowserRedirect: true,
+        },
+      });
+
+      if (error) {
+        console.error('Google sign in error:', error.message);
+        return { error };
+      }
+
+      // For mobile, open the OAuth URL in a browser
+      if (data?.url) {
+        console.log('Opening OAuth URL in browser...');
+        const result = await WebBrowser.openAuthSessionAsync(
+          data.url,
+          Linking.createURL('/')
+        );
+
+        console.log('Browser result:', result);
+
+        if (result.type === 'success' && result.url) {
+          console.log('Success URL:', result.url);
+          
+          // Extract tokens from the URL - they're in the hash fragment
+          let access_token: string | null = null;
+          let refresh_token: string | null = null;
+          
+          // Try to parse from hash
+          if (result.url.includes('#')) {
+            const hashPart = result.url.split('#')[1];
+            const params = new URLSearchParams(hashPart);
+            access_token = params.get('access_token');
+            refresh_token = params.get('refresh_token');
+          }
+          
+          // Fallback: try to parse from query parameters
+          if (!access_token) {
+            const url = new URL(result.url);
+            access_token = url.searchParams.get('access_token');
+            refresh_token = url.searchParams.get('refresh_token');
+          }
+
+          console.log('Tokens found:', { 
+            hasAccessToken: !!access_token, 
+            hasRefreshToken: !!refresh_token 
+          });
+
+          if (access_token && refresh_token) {
+            console.log('Setting session with tokens...');
+            const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+              access_token,
+              refresh_token,
+            });
+
+            if (sessionError) {
+              console.error('Error setting session:', sessionError);
+              return { error: sessionError };
+            }
+
+            // Create or update user in database
+            if (sessionData?.session?.user) {
+              const username = sessionData.session.user.user_metadata?.full_name ||
+                              sessionData.session.user.user_metadata?.name ||
+                              sessionData.session.user.email?.split('@')[0] ||
+                              'user';
+              
+              console.log('Creating/updating user:', username);
+              await createOrUpdateUser(sessionData.session.user, username);
+
+              const userData = {
+                ...sessionData.session.user,
+                username: username
+              };
+
+              await persistAuthState({ user: userData });
+              setUser(userData);
+              await getFollowing(sessionData.session.user.id);
+            }
+
+            return { error: null };
+          } else {
+            console.error('No tokens found in callback URL');
+            return { 
+              error: { 
+                message: 'Failed to extract tokens from callback URL. Please try again.',
+                name: 'OAuthError',
+                status: 400
+              } as AuthError 
+            };
+          }
+        } else if (result.type === 'cancel') {
+          console.log('User cancelled OAuth flow');
+          return { 
+            error: { 
+              message: 'Google sign in was cancelled',
+              name: 'OAuthCancelled',
+              status: 400
+            } as AuthError 
+          };
+        } else {
+          console.error('OAuth flow failed with type:', result.type);
+          return { 
+            error: { 
+              message: 'Failed to complete Google sign in',
+              name: 'OAuthError',
+              status: 400
+            } as AuthError 
+          };
+        }
+      }
+
+      return { error: null };
+    } catch (err) {
+      console.error('Unexpected error during Google sign in:', err);
+      return { error: err as AuthError };
+    }
+  };
+
   const signOut = async () => {
     await AsyncStorage.removeItem(STORAGE_KEY);
     const { error } = await supabase.auth.signOut();
@@ -451,7 +651,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resetPassword = async (email: string) => {
     try {
       // Use the app's URL scheme for deep linking
-      const redirectUrl = 'exp://192.168.1.1:19000/--/update-password';
+      const redirectUrl = Linking.createURL('update-password');
       
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: redirectUrl,
@@ -495,7 +695,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (user?.id) {
       getFollowing(user.id);
     }
-  }, [user?.id]);
+  }, [user?.id, getFollowing]);
 
   return (
     <AuthContext.Provider
@@ -507,6 +707,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         myFollowing,
         signIn,
         signUp,
+        signInWithGoogle,
         signOut,
         resetPassword,
         updatePassword,

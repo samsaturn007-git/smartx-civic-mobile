@@ -54,10 +54,10 @@ export default function SimpleEmergencyMap() {
               }}
               className="bg-blue-600/20 rounded-full p-2"
             >
-              <MaterialCommunityIcons 
-                name={mapError ? "alert-circle" : mapReady ? "check-circle" : "loading"} 
-                size={20} 
-                color={mapError ? "#EF4444" : mapReady ? "#10B981" : "#60A5FA"} 
+              <MaterialCommunityIcons
+                name={mapError ? "alert-circle" : mapReady ? "check-circle" : "loading"}
+                size={20}
+                color={mapError ? "#EF4444" : mapReady ? "#10B981" : "#60A5FA"}
               />
             </TouchableOpacity>
           </View>
@@ -75,9 +75,9 @@ export default function SimpleEmergencyMap() {
         loadingEnabled={true}
         loadingIndicatorColor="#60A5FA"
         onMapReady={() => {
-          console.log('✅ Simple Emergency Map loaded successfully!');
-          console.log('🎉 Google Maps API key is working correctly!');
-          console.log('📍 Map centered on Thane, Maharashtra');
+          // console.log('✅ Simple Emergency Map loaded successfully!');
+          // console.log('🎉 Google Maps API key is working correctly!');
+          // console.log('📍 Map centered on Thane, Maharashtra');
           setMapReady(true);
           setMapError(null);
           Alert.alert(
@@ -85,12 +85,7 @@ export default function SimpleEmergencyMap() {
             'Google Maps is working perfectly!\n\nYour API key: REDACTED\n\nThe map is now functional in the Emergency tab!'
           );
         }}
-        onError={(error) => {
-          console.error('❌ Simple map error:', error);
-          const errorMessage = error?.message || 'Unknown error';
-          setMapError(`Map failed: ${errorMessage}`);
-          Alert.alert('Map Error', `Failed to load map: ${errorMessage}`);
-        }}
+
       >
         {/* Test markers */}
         <Marker

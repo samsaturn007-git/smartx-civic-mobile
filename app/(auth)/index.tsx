@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { useAuth } from '@/providers/AuthProvider';
 import { Ionicons, AntDesign } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function LoginScreen() {
     // We'll keep the useRouter for other navigation
@@ -13,7 +14,8 @@ export default function LoginScreen() {
     const [showPassword, setShowPassword] = React.useState(false);
     const [error, setError] = React.useState('');
     const [loading, setLoading] = React.useState(false);
-    const { signIn, user } = useAuth();
+    const [googleLoading, setGoogleLoading] = React.useState(false);
+    const { signIn, signInWithGoogle, user } = useAuth();
     
     // If user is already logged in, redirect to tabs
     useEffect(() => {
@@ -23,22 +25,22 @@ export default function LoginScreen() {
     }, [user]);
 
     return ( 
-        <>
+        <>  
             <StatusBar style="light" />
-            <View className="flex-1 bg-[#f5f5f5]">
+            <View className="flex-1 bg-[#2A52BE]">
                 {/* Header Section */}
-                <View className="h-1/3 bg-[black] rounded-b-[50px] justify-center">
+                <View className="h-1/3 bg-[black] rounded-b-[50px] justify-center" style={{ zIndex: 1 }}>
                     <View className="items-center mt-8">
                         <Image 
                             source={require('../../assets/images/eq_logo.png')}
-                            className="w-28 h-28"
+                            className="w-64 h-64"
                             resizeMode="contain"
                         />
                     </View>
                 </View>
 
                 {/* Form Section */}
-                <View className="flex-1 px-8 -mt-16">
+                <View className="flex-1 px-8 -mt-16" style={{ zIndex: 2 }}>
                     <View className="bg-white p-8 rounded-3xl shadow-2xl">
                         <Text className="text-[#1a1a1a] font-bold text-3xl mb-6">Welcome Back</Text>
                         <Text className="text-gray-500 mb-6">Sign in to continue</Text>
@@ -46,7 +48,7 @@ export default function LoginScreen() {
                         {/* Email Input */}
                         <View className="mb-6">
                             <View className="flex-row items-center bg-[#f8f8f8] rounded-2xl px-4 border border-[#e0e0e0]">
-                                <Ionicons name="mail-outline" size={20} color="#ff0077" />
+                                <Ionicons name="mail-outline" size={20} color="#4169E1" />
                                 <TextInput
                                     placeholder="Email"
                                     className="flex-1 p-4 font-medium"
@@ -61,7 +63,7 @@ export default function LoginScreen() {
                         {/* Password Input */}
                         <View className="mb-8">
                             <View className="flex-row items-center bg-[#f8f8f8] rounded-2xl px-4 border border-[#e0e0e0]">
-                                <Ionicons name="lock-closed-outline" size={20} color="#ff0077" />
+                                <Ionicons name="lock-closed-outline" size={20} color="#4169E1" />
                                 <TextInput
                                     secureTextEntry={!showPassword}
                                     placeholder="Password"
@@ -89,7 +91,6 @@ export default function LoginScreen() {
                         )}
 
                         <TouchableOpacity
-                            className="bg-[#1a1a1a] py-4 rounded-2xl mb-6 shadow-lg"
                             onPress={() => {
                                 // Simple approach - just handle basic validation and show loading
                                 if (!email || !password) {
@@ -134,16 +135,26 @@ export default function LoginScreen() {
                             }}
                             disabled={loading}
                             style={{
-                                shadowColor: '#ff0077',
-                                shadowOffset: { width: 0, height: 4 },
-                                shadowOpacity: 0.3,
-                                shadowRadius: 5,
+                                borderRadius: 16,
+                                overflow: 'hidden',
+                                shadowColor: '#4169E1',
+                                shadowOffset: { width: 0, height: 8 },
+                                shadowOpacity: 0.5,
+                                shadowRadius: 10,
                                 opacity: loading ? 0.7 : 1,
+                                marginBottom: 24
                             }}
                         >
-                            <Text className="text-white font-bold text-lg text-center">
-                                {loading ? 'Signing In...' : 'Sign In'}
-                            </Text>
+                            <LinearGradient
+                                colors={['#4169E1', '#1e3a8a', '#0c1f4a']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                                style={{ paddingVertical: 16 }}
+                            >
+                                <Text className="text-white font-bold text-lg text-center">
+                                    {loading ? 'Signing In...' : 'Sign In'}
+                                </Text>
+                            </LinearGradient>
                         </TouchableOpacity>
 
                         {/* Divider */}
@@ -157,25 +168,39 @@ export default function LoginScreen() {
                         <View className="mb-6">
                             <TouchableOpacity 
                                 className="flex-row items-center justify-center bg-[#f8f8f8] py-4 rounded-2xl border border-[#e0e0e0] mb-4"
-                                onPress={() => {/* Handle Google sign in */}}
+                                onPress={async () => {
+                                    try {
+                                        setGoogleLoading(true);
+                                        setError('');
+                                        const result = await signInWithGoogle();
+                                        if (result.error) {
+                                            Alert.alert(
+                                                'Google Sign In Failed',
+                                                result.error.message || 'Failed to sign in with Google'
+                                            );
+                                            setError(result.error.message || 'Failed to sign in with Google');
+                                        }
+                                    } catch (err) {
+                                        Alert.alert('Error', 'An unexpected error occurred');
+                                        console.error('Google sign in error:', err);
+                                    } finally {
+                                        setGoogleLoading(false);
+                                    }
+                                }}
+                                disabled={googleLoading || loading}
+                                style={{ opacity: (googleLoading || loading) ? 0.7 : 1 }}
                             >
                                 <AntDesign name="google" size={20} color="#000" />
-                                <Text className="ml-2 font-semibold">Continue with Google</Text>
-                            </TouchableOpacity>
-                            
-                            <TouchableOpacity 
-                                className="flex-row items-center justify-center bg-[#f8f8f8] py-4 rounded-2xl border border-[#e0e0e0]"
-                                onPress={() => {/* Handle Apple sign in */}}
-                            >
-                                <AntDesign name="apple1" size={20} color="#000" />
-                                <Text className="ml-2 font-semibold">Continue with Apple</Text>
+                                <Text className="ml-2 font-semibold">
+                                    {googleLoading ? 'Connecting...' : 'Continue with Google'}
+                                </Text>
                             </TouchableOpacity>
                         </View>
 
                         {/* Forgot Password Link */}
                         <View className="flex-row justify-center items-center mb-4">
                             <TouchableOpacity onPress={() => router.push('/reset-password')}>
-                                <Text className="text-[#ff0077] font-medium">Forgot Password?</Text>
+                                <Text className="text-[#4169E1] font-medium">Forgot Password?</Text>
                             </TouchableOpacity>
                         </View>
 
@@ -183,7 +208,7 @@ export default function LoginScreen() {
                         <View className="flex-row justify-center items-center">
                             <Text className="text-gray-600">Don't have an account? </Text>
                             <TouchableOpacity onPress={() => router.push('/signup')}>
-                                <Text className="text-[#ff0077] font-bold">Sign Up</Text>
+                                <Text className="text-[#4169E1] font-bold">Sign Up</Text>
                             </TouchableOpacity>
                         </View>
                     </View>

@@ -23,6 +23,7 @@ interface OpenStreetMapProps {
   markers?: Marker[];
   onMarkerPress?: (marker: Marker) => void;
   style?: any;
+  routePath?: { latitude: number; longitude: number }[]; // New prop for route path
 }
 
 export default function OpenStreetMap({
@@ -31,7 +32,8 @@ export default function OpenStreetMap({
   zoom = 13,
   markers = [],
   onMarkerPress,
-  style
+  style,
+  routePath = [] // Initialize routePath
 }: OpenStreetMapProps) {
   const webViewRef = useRef<WebView>(null);
 
@@ -236,6 +238,13 @@ export default function OpenStreetMap({
 
           ${markersJS}
 
+          // Add route path
+          var routeCoords = ${JSON.stringify(routePath.map(p => [p.latitude, p.longitude]))};
+          if (routeCoords.length > 0) {
+            var polyline = L.polyline(routeCoords, {color: 'green', weight: 5}).addTo(map);
+            map.fitBounds(polyline.getBounds());
+          }
+
           // Handle map updates from React Native
           window.updateMapCenter = function(lat, lng, zoom) {
             map.setView([lat, lng], zoom || ${zoom});
@@ -263,6 +272,21 @@ export default function OpenStreetMap({
                   }));
                 });
             });
+          };
+
+          // Handle route path updates
+          window.updateRoutePath = function(newRoutePath) {
+            // Remove existing polylines
+            map.eachLayer(function(layer) {
+              if (layer instanceof L.Polyline) {
+                map.removeLayer(layer);
+              }
+            });
+
+            if (newRoutePath.length > 0) {
+              var polyline = L.polyline(newRoutePath.map(p => [p.latitude, p.longitude]), {color: 'green', weight: 5}).addTo(map);
+              map.fitBounds(polyline.getBounds());
+            }
           };
         </script>
       </body>
@@ -292,6 +316,16 @@ export default function OpenStreetMap({
     }
   }, [markers]);
 
+  // Update route path when it changes
+  useEffect(() => {
+    if (webViewRef.current) {
+      webViewRef.current.postMessage(JSON.stringify({
+        type: 'updateRoutePath',
+        routePath
+      }));
+    }
+  }, [routePath]);
+
   const handleMessage = (event: any) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
@@ -310,6 +344,8 @@ export default function OpenStreetMap({
         window.updateMapCenter(data.latitude, data.longitude, data.zoom);
       } else if (data.type === 'updateMarkers') {
         window.updateMarkers(data.markers);
+      } else if (data.type === 'updateRoutePath') {
+        window.updateRoutePath(data.routePath);
       }
     });
     true;

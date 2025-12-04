@@ -1,252 +1,380 @@
-import React, { useEffect, useState } from 'react';
-import { View, Alert, TouchableOpacity, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import ReusableHeader from '../../components/ReusableHeader';
-import { useCity } from '../../providers/CityProvider';
-import { useEmergencyMap } from '../../providers/EmergencyMapProvider';
-import { getPostsWithLocation, Post, subscribeToNewPosts } from '../../utils/supabase';
-import OpenStreetMap from '../../components/OpenStreetMap';
-import MapboxMap from '../../components/MapboxMap';
-import SimpleNativeMap from '../../components/SimpleNativeMap';
+import React, { useState } from "react";
+import {
+  View,
+  TextInput,
+  Text,
+  TouchableOpacity,
+  Alert,
+  FlatList,
+} from "react-native";
+import * as Location from "expo-location";
+import { SafeAreaView } from "react-native-safe-area-context";
+import ReusableHeader from "../../components/ReusableHeader";
+import OpenStreetMap from "../../components/OpenStreetMap";
+import { Picker } from "@react-native-picker/picker";
 
-// City coordinates mapping
-const CITY_COORDINATES = {
-  thane: { latitude: 19.2183, longitude: 72.9781 },
-  borivali: { latitude: 19.2307, longitude: 72.8567 },
-  pune: { latitude: 18.5204, longitude: 73.8567 },
-  nashik: { latitude: 19.9975, longitude: 73.7898 },
-  kharghar: { latitude: 19.0474, longitude: 73.0695 },
-  panvel: { latitude: 19.0259, longitude: 73.1172 },
+const GOOGLE_KEY = "REDACTED";
+const OPEN_WEATHER_KEY = "REDACTED";
+
+// TYPES
+type LatLng = { latitude: number; longitude: number };
+
+type GooglePrediction = {
+  description: string;
+  place_id: string;
 };
 
-type MapType = 'openstreet' | 'mapbox' | 'native';
-
 export default function Emergency() {
-  const { selectedCity, selectedCityLabel } = useCity();
-  const {
-    selectedIncident,
-    highlightedIncidentId,
-    animatedIncidentId,
-    mapCenter,
-    clearSelection
-  } = useEmergencyMap();
+  const [startLocation, setStartLocation] = useState<string>("");
+  const [destination, setDestination] = useState<string>("");
 
-  const [mapKey, setMapKey] = useState(0);
-  const [mapType, setMapType] = useState<MapType>('openstreet');
-  const [incidents, setIncidents] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [startCoords, setStartCoords] = useState<LatLng | null>(null);
+  const [destinationCoords, setDestinationCoords] = useState<LatLng | null>(
+    null
+  );
 
-  // Get coordinates for selected city
-  const cityCoords = CITY_COORDINATES[selectedCity as keyof typeof CITY_COORDINATES] || CITY_COORDINATES.thane;
+  const [startSuggestions, setStartSuggestions] = useState<
+    GooglePrediction[]
+  >([]);
+  const [destinationSuggestions, setDestinationSuggestions] = useState<
+    GooglePrediction[]
+  >([]);
 
-  // Load incidents when component mounts or city changes
-  useEffect(() => {
-    loadIncidents();
-    setMapKey(prev => prev + 1);
-  }, [selectedCity]);
+  const [routePath, setRoutePath] = useState<LatLng[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  // Update map when selected incident changes
-  useEffect(() => {
-    if (selectedIncident) {
-      // Add selected incident to list if not present
-      setIncidents(prevIncidents => {
-        const exists = prevIncidents.some(inc => inc.id === selectedIncident.id);
-        if (!exists) {
-          return [selectedIncident, ...prevIncidents];
-        }
-        return prevIncidents;
-      });
-      // Force map re-render
-      setMapKey(prev => prev + 1);
-    }
-  }, [selectedIncident, animatedIncidentId]);
+  const [selectedMode, setSelectedMode] = useState<
+    "driving" | "walking" | "bicycling" | "ambulance"
+  >("driving");
 
-  // Set up real-time subscription for new incidents
-  useEffect(() => {
-    const subscription = subscribeToNewPosts((newPost) => {
-      if (newPost.latitude && newPost.longitude) {
-        setIncidents(prevIncidents => {
-          const exists = prevIncidents.some(p => p.id === newPost.id);
-          if (!exists) {
-            return [newPost, ...prevIncidents];
-          }
-          return prevIncidents;
-        });
-      }
-    });
+  const defaultCoords: LatLng = { latitude: 28.6139, longitude: 77.209 };
 
-    return () => {
-      if (subscription) {
-        subscription.unsubscribe();
-      }
-    };
-  }, []);
+  /** GOOGLE AUTOCOMPLETE */
+  const searchPlaces = async (
+    query: string,
+    type: "start" | "destination"
+  ): Promise<void> => {
+    if (query.length < 3) return;
 
-  const loadIncidents = async () => {
     try {
-      setLoading(true);
+      const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(
+        query
+      )}&components=country:in&key=${GOOGLE_KEY}`;
 
-      // Calculate bounds for the selected city (roughly 0.1 degree radius)
-      const bounds = {
-        north: cityCoords.latitude + 0.1,
-        south: cityCoords.latitude - 0.1,
-        east: cityCoords.longitude + 0.1,
-        west: cityCoords.longitude - 0.1,
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (data?.predictions) {
+        const predictions: GooglePrediction[] = data.predictions.map(
+          (p: any) => ({
+            description: p.description,
+            place_id: p.place_id,
+          })
+        );
+
+        if (type === "start") setStartSuggestions(predictions);
+        else setDestinationSuggestions(predictions);
+      }
+    } catch {
+      Alert.alert("Error", "Failed to fetch suggestions.");
+    }
+  };
+
+  /** SELECT PLACE */
+  const selectPlace = async (
+    place: GooglePrediction,
+    type: "start" | "destination"
+  ): Promise<void> => {
+    try {
+      const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${place.place_id}&key=${GOOGLE_KEY}`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      const loc = data?.result?.geometry?.location;
+      if (!loc) return;
+
+      const coords = { latitude: loc.lat, longitude: loc.lng };
+
+      if (type === "start") {
+        setStartLocation(place.description);
+        setStartCoords(coords);
+        setStartSuggestions([]);
+      } else {
+        setDestination(place.description);
+        setDestinationCoords(coords);
+        setDestinationSuggestions([]);
+      }
+    } catch {
+      Alert.alert("Error", "Place selection failed.");
+    }
+  };
+
+  /** DECODE GOOGLE POLYLINE */
+  const decodePolyline = (encoded: string): LatLng[] => {
+    let index = 0,
+      lat = 0,
+      lng = 0,
+      points: LatLng[] = [];
+
+    while (index < encoded.length) {
+      let b,
+        shift = 0,
+        result = 0;
+      do {
+        b = encoded.charCodeAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 32);
+      const dLat = result & 1 ? ~(result >> 1) : result >> 1;
+      lat += dLat;
+
+      shift = 0;
+      result = 0;
+      do {
+        b = encoded.charCodeAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 32);
+      const dLng = result & 1 ? ~(result >> 1) : result >> 1;
+      lng += dLng;
+
+      points.push({ latitude: lat / 1e5, longitude: lng / 1e5 });
+    }
+
+    return points;
+  };
+
+  /** FETCH ROUTES + AQI SCORING */
+  const calculateGreenRoute = async (): Promise<void> => {
+    if (!startCoords || !destinationCoords)
+      return Alert.alert("Missing Data", "Please select start & destination.");
+
+    setLoading(true);
+
+    try {
+      const mode =
+        selectedMode === "ambulance"
+          ? "driving&avoid=tolls"
+          : selectedMode.toLowerCase();
+
+      const url = `https://maps.googleapis.com/maps/api/directions/json?origin=${startCoords.latitude},${startCoords.longitude}&destination=${destinationCoords.latitude},${destinationCoords.longitude}&mode=${mode}&alternatives=true&key=${GOOGLE_KEY}`;
+
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (!data.routes?.length) {
+        Alert.alert("Error", "No route found.");
+        setLoading(false);
+        return;
+      }
+
+      type RouteInfo = {
+        polyline: LatLng[];
+        pollutionScore: number;
+        duration: string;
+        distance: string;
       };
 
-      const posts = await getPostsWithLocation(bounds);
-      setIncidents(posts);
-    } catch (error) {
-      console.error('Error loading incidents:', error);
-      Alert.alert('Error', 'Failed to load incidents');
-    } finally {
-      setLoading(false);
+      const processedRoutes: RouteInfo[] = [];
+
+      for (const route of data.routes) {
+        const polyline = decodePolyline(route.overview_polyline.points);
+
+        const samplePoints = polyline.filter((_, i) => i % 10 === 0);
+
+        const AQIs = await Promise.all(
+          samplePoints.map(async (point) => {
+            const pollutionURL = `https://api.openweathermap.org/data/2.5/air_pollution?lat=${point.latitude}&lon=${point.longitude}&appid=${OPEN_WEATHER_KEY}`;
+            const resp = await fetch(pollutionURL);
+            const data = await resp.json();
+            return data?.list?.[0]?.components || {};
+          })
+        );
+
+        const avgAQI =
+          AQIs.reduce((sum, p) => {
+            return (
+              sum +
+              ((p.pm2_5 || 0) * 0.4 +
+                (p.pm10 || 0) * 0.2 +
+                (p.no2 || 0) * 0.2 +
+                (p.so2 || 0) * 0.1 +
+                (p.co || 0) * 0.05 +
+                (p.o3 || 0) * 0.05)
+            );
+          }, 0) / AQIs.length;
+
+        processedRoutes.push({
+          polyline,
+          pollutionScore: avgAQI,
+          duration: route.legs[0].duration.text,
+          distance: route.legs[0].distance.text,
+        });
+      }
+
+      processedRoutes.sort((a, b) => a.pollutionScore - b.pollutionScore);
+
+      let msg = `🚦 Navigation Results (${selectedMode.toUpperCase()}):\n\n`;
+      processedRoutes.forEach((r, i) => {
+        msg += `${i + 1}. ${r.duration} (${r.distance}) — AQI Score: ${r.pollutionScore.toFixed(
+          1
+        )}\n`;
+      });
+
+      Alert.alert("Route Analysis", msg);
+
+      setRoutePath(processedRoutes[0].polyline);
+    } catch (err) {
+      console.log(err);
+      Alert.alert("Error", "Route analysis failed.");
     }
+
+    setLoading(false);
   };
 
-  // Convert incidents to map markers
-  const incidentMarkers = incidents.map(incident => ({
-    latitude: incident.latitude,
-    longitude: incident.longitude,
-    title: incident.caption || 'Reported Incident',
-    description: `${incident.issue_type === 'accident' ? '🚨 Accident' : '⚠️ Environmental Hazard'} - ${incident.location}`,
-    color: incident.issue_type === 'accident' ? '#EF4444' : '#F97316',
-    id: incident.id,
-    isHighlighted: incident.id === highlightedIncidentId,
-    isAnimated: incident.id === animatedIncidentId,
-    incidentType: incident.issue_type,
-    imageUrl: incident.url,
-    thumbnailUrl: incident.url
-  }));
+  /** USE LIVE GPS */
+  const handleGPS = async () => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== "granted")
+      return Alert.alert("Permission Needed", "Location access required.");
 
-  const handleMarkerPress = (marker: any) => {
-    // Find the full incident data
-    const incident = incidents.find(inc => inc.id === marker.id);
-    if (incident) {
-      Alert.alert(
-        incident.caption || 'Reported Incident',
-        `${incident.issue_type === 'accident' ? '🚨 Accident' : '⚠️ Environmental Hazard'}\n\n` +
-        `Location: ${incident.location}\n` +
-        `Reported: ${new Date(incident.created_at).toLocaleDateString()}`,
-        [
-          { text: 'Close', style: 'cancel' },
-          {
-            text: 'View Details',
-            onPress: () => {
-              // Could navigate to a detailed view or feedback page
-              console.log('View details for incident:', incident.id);
-            }
-          }
-        ]
-      );
-    } else {
-      Alert.alert(marker.title, marker.description);
-    }
-  };
-
-  // Determine map center - use selected incident location or city center
-  const mapCenterCoords = mapCenter || cityCoords;
-  const mapZoom = mapCenter?.zoom || 13;
-
-  const renderMap = () => {
-    const commonProps = {
-      latitude: mapCenterCoords.latitude,
-      longitude: mapCenterCoords.longitude,
-      markers: incidentMarkers,
-      onMarkerPress: handleMarkerPress,
-      style: { flex: 1 }
-    };
-
-    switch (mapType) {
-      case 'mapbox':
-        return <MapboxMap key={mapKey} {...commonProps} zoom={mapZoom} />;
-      case 'native':
-        return <SimpleNativeMap key={mapKey} {...commonProps} cityName={selectedCityLabel} />;
-      case 'openstreet':
-      default:
-        return <OpenStreetMap key={mapKey} {...commonProps} zoom={mapZoom} />;
-    }
+    const loc = await Location.getCurrentPositionAsync({});
+    setStartCoords({
+      latitude: loc.coords.latitude,
+      longitude: loc.coords.longitude,
+    });
+    setStartLocation("📍 Live GPS Location");
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#111827' }}>
+    <View style={{ flex: 1, backgroundColor: "#111827" }}>
       <SafeAreaView style={{ flex: 1 }}>
-        <ReusableHeader title="Emergency Map" />
+        <ReusableHeader title="Emergency Navigation" />
 
-        {/* Incident Stats */}
-        <View className="bg-gray-800/50 px-4 py-3 border-b border-gray-700/30">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center">
-              <MaterialCommunityIcons name="alert-circle" size={20} color="#F97316" />
-              <Text className="text-white font-medium ml-2">
-                {loading ? 'Loading...' : `${incidents.length} Active Incidents`}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={loadIncidents}
-              className="bg-blue-600/20 px-3 py-1.5 rounded-lg"
-              disabled={loading}
-            >
-              <MaterialCommunityIcons
-                name="refresh"
-                size={16}
-                color={loading ? '#6B7280' : '#60A5FA'}
-              />
-            </TouchableOpacity>
-          </View>
-          {selectedIncident && (
-            <View className="mt-2 bg-blue-600/10 rounded-lg p-2 flex-row items-center justify-between">
-              <Text className="text-blue-400 text-sm flex-1">
-                📍 Viewing: {selectedIncident.caption || 'Selected Incident'}
-              </Text>
-              <TouchableOpacity
-                onPress={clearSelection}
-                className="bg-gray-600/50 px-2 py-1 rounded"
-              >
-                <MaterialCommunityIcons name="close" size={14} color="#9CA3AF" />
-              </TouchableOpacity>
-            </View>
+        <View style={{ padding: 15 }}>
+          {/* MODE PICKER */}
+          <Picker
+            selectedValue={selectedMode}
+            onValueChange={(item) =>
+              setSelectedMode(item as typeof selectedMode)
+            }
+            style={{ color: "white", backgroundColor: "#333" }}
+          >
+            <Picker.Item label="🚗 Driving" value="driving" />
+            <Picker.Item label="🚶 Walking" value="walking" />
+            <Picker.Item label="🚴 Cycling" value="bicycling" />
+            <Picker.Item label="🚑 Ambulance (Priority)" value="ambulance" />
+          </Picker>
+
+          {/* START INPUT */}
+          <TextInput
+            placeholder="Start Location"
+            placeholderTextColor="#aaa"
+            value={startLocation}
+            onChangeText={(t) => {
+              setStartLocation(t);
+              searchPlaces(t, "start");
+            }}
+            style={{
+              backgroundColor: "#333",
+              color: "white",
+              padding: 12,
+              borderRadius: 10,
+              marginTop: 10,
+            }}
+          />
+
+          {startSuggestions.length > 0 && (
+            <FlatList
+              data={startSuggestions}
+              keyExtractor={(item) => item.place_id}
+              style={{ backgroundColor: "#222", borderRadius: 10 }}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => selectPlace(item, "start")}
+                  style={{ padding: 10 }}
+                >
+                  <Text style={{ color: "white" }}>{item.description}</Text>
+                </TouchableOpacity>
+              )}
+            />
           )}
+
+          {/* GPS BUTTON */}
+          <TouchableOpacity
+            onPress={handleGPS}
+            style={{
+              marginTop: 8,
+              padding: 10,
+              borderRadius: 10,
+              backgroundColor: "#059669",
+            }}
+          >
+            <Text style={{ color: "white", textAlign: "center" }}>
+              Use Live GPS
+            </Text>
+          </TouchableOpacity>
+
+          {/* DESTINATION INPUT */}
+          <TextInput
+            placeholder="Destination"
+            placeholderTextColor="#aaa"
+            value={destination}
+            onChangeText={(t) => {
+              setDestination(t);
+              searchPlaces(t, "destination");
+            }}
+            style={{
+              backgroundColor: "#333",
+              color: "white",
+              padding: 12,
+              borderRadius: 10,
+              marginTop: 10,
+            }}
+          />
+
+          {destinationSuggestions.length > 0 && (
+            <FlatList
+              data={destinationSuggestions}
+              keyExtractor={(item) => item.place_id}
+              style={{ backgroundColor: "#222", borderRadius: 10 }}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => selectPlace(item, "destination")}
+                  style={{ padding: 10 }}
+                >
+                  <Text style={{ color: "white" }}>{item.description}</Text>
+                </TouchableOpacity>
+              )}
+            />
+          )}
+
+          {/* CALCULATE BUTTON */}
+          <TouchableOpacity
+            onPress={calculateGreenRoute}
+            disabled={loading}
+            style={{
+              backgroundColor: "#2563eb",
+              padding: 15,
+              marginTop: 12,
+              borderRadius: 10,
+            }}
+          >
+            <Text
+              style={{ color: "white", fontWeight: "bold", textAlign: "center" }}
+            >
+              {loading ? "Analyzing Route..." : "Calculate Green Route"}
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Map Type Selector */}
-        <View className="bg-gray-800/50 p-3 border-b border-gray-700/30">
-          <View className="flex-row justify-center space-x-2">
-            <TouchableOpacity
-              onPress={() => setMapType('openstreet')}
-              className={`px-4 py-2 rounded-full flex-row items-center ${
-                mapType === 'openstreet' ? 'bg-blue-600' : 'bg-gray-700'
-              }`}
-            >
-              <MaterialCommunityIcons name="map" size={16} color="white" />
-              <Text className="text-white text-sm font-medium ml-1">OpenStreet</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setMapType('mapbox')}
-              className={`px-4 py-2 rounded-full flex-row items-center ${
-                mapType === 'mapbox' ? 'bg-blue-600' : 'bg-gray-700'
-              }`}
-            >
-              <MaterialCommunityIcons name="map-outline" size={16} color="white" />
-              <Text className="text-white text-sm font-medium ml-1">Mapbox</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setMapType('native')}
-              className={`px-4 py-2 rounded-full flex-row items-center ${
-                mapType === 'native' ? 'bg-blue-600' : 'bg-gray-700'
-              }`}
-            >
-              <MaterialCommunityIcons name="format-list-bulleted" size={16} color="white" />
-              <Text className="text-white text-sm font-medium ml-1">List View</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Map Container */}
-        {renderMap()}
+        {/* MAP */}
+        <OpenStreetMap
+          latitude={startCoords?.latitude || defaultCoords.latitude}
+          longitude={startCoords?.longitude || defaultCoords.longitude}
+          routePath={routePath}
+          style={{ flex: 1 }}
+        />
       </SafeAreaView>
     </View>
   );

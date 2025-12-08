@@ -1,217 +1,56 @@
 import React, { useRef, useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, ViewStyle } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-interface Marker {
+type Marker = {
   latitude: number;
   longitude: number;
-  title: string;
+  title?: string;
   description?: string;
-  color?: string;
-  id?: string;
-  isHighlighted?: boolean;
-  isAnimated?: boolean;
-  incidentType?: string;
-  imageUrl?: string;
-  thumbnailUrl?: string;
-}
+};
 
-interface OpenStreetMapProps {
+type RoutePoint = {
+  latitude: number;
+  longitude: number;
+};
+
+type Props = {
   latitude: number;
   longitude: number;
   zoom?: number;
   markers?: Marker[];
+  routePath?: RoutePoint[];
   onMarkerPress?: (marker: Marker) => void;
-  style?: any;
-  routePath?: { latitude: number; longitude: number }[]; // New prop for route path
-}
+  style?: ViewStyle;
+};
 
 export default function OpenStreetMap({
   latitude,
   longitude,
-  zoom = 13,
+  zoom = 14,
   markers = [],
+  routePath = [],
   onMarkerPress,
   style,
-  routePath = [] // Initialize routePath
-}: OpenStreetMapProps) {
+}: Props) {
   const webViewRef = useRef<WebView>(null);
 
-  // Generate HTML for the map
   const generateMapHTML = () => {
-    const markersJS = markers.map((marker, index) => {
-      const iconSize = marker.isAnimated ? 60 : marker.isHighlighted ? 50 : 40;
-      const zIndex = marker.isAnimated ? 2000 : marker.isHighlighted ? 1000 : 100;
-
-      // Create custom icon with user's image
-      const customIcon = marker.imageUrl ? `
-        var customIcon${index} = L.divIcon({
-          className: 'custom-image-marker custom-image-marker-${index}',
-          html: \`
-            <div class="image-marker-container" style="
-              width: ${iconSize}px;
-              height: ${iconSize}px;
-              position: relative;
-              border-radius: 50%;
-              overflow: hidden;
-              border: 3px solid ${marker.color || '#EF4444'};
-              box-shadow: 0 0 10px rgba(0,0,0,0.5);
-              ${marker.isAnimated ? 'animation: image-marker-' + (marker.incidentType === 'accident' ? 'pulse' : 'bounce') + ' 2s infinite;' : ''}
-            ">
-              <img src="${marker.imageUrl}" style="
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                border-radius: 50%;
-              " onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-              <div style="
-                display: none;
-                width: 100%;
-                height: 100%;
-                background: ${marker.color || '#EF4444'};
-                border-radius: 50%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                color: white;
-                font-size: ${iconSize * 0.4}px;
-              ">
-                ${marker.incidentType === 'accident' ? '🚨' : '⚠️'}
-              </div>
-              <div class="marker-badge" style="
-                position: absolute;
-                bottom: -5px;
-                right: -5px;
-                width: 20px;
-                height: 20px;
-                background: ${marker.incidentType === 'accident' ? '#EF4444' : '#F97316'};
-                border-radius: 50%;
-                border: 2px solid white;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 10px;
-                color: white;
-              ">
-                ${marker.incidentType === 'accident' ? '🚨' : '⚠️'}
-              </div>
-            </div>
-          \`,
-          iconSize: [${iconSize}, ${iconSize}],
-          iconAnchor: [${iconSize/2}, ${iconSize/2}]
-        });
-      ` : `
-        var customIcon${index} = L.divIcon({
-          className: 'custom-default-marker',
-          html: \`
-            <div style="
-              width: ${iconSize}px;
-              height: ${iconSize}px;
-              background: ${marker.color || '#EF4444'};
-              border-radius: 50%;
-              border: 3px solid white;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              color: white;
-              font-size: ${iconSize * 0.4}px;
-              box-shadow: 0 0 10px rgba(0,0,0,0.5);
-              ${marker.isAnimated ? 'animation: default-marker-' + (marker.incidentType === 'accident' ? 'pulse' : 'bounce') + ' 2s infinite;' : ''}
-            ">
-              ${marker.incidentType === 'accident' ? '🚨' : '⚠️'}
-            </div>
-          \`,
-          iconSize: [${iconSize}, ${iconSize}],
-          iconAnchor: [${iconSize/2}, ${iconSize/2}]
-        });
-      `;
-
-      // Create animated CSS for the marker
-      const animationCSS = marker.isAnimated ? `
-        <style>
-          @keyframes image-marker-pulse {
-            0%, 100% {
-              transform: scale(1);
-              filter: drop-shadow(0 0 8px ${marker.color || '#EF4444'});
-            }
-            50% {
-              transform: scale(1.2);
-              filter: drop-shadow(0 0 20px ${marker.color || '#EF4444'}) drop-shadow(0 0 30px ${marker.color || '#EF4444'});
-            }
-          }
-          @keyframes image-marker-bounce {
-            0%, 20%, 50%, 80%, 100% {
-              transform: translateY(0) scale(1);
-              filter: drop-shadow(0 0 8px ${marker.color || '#F97316'});
-            }
-            40% {
-              transform: translateY(-10px) scale(1.15);
-              filter: drop-shadow(0 0 20px ${marker.color || '#F97316'}) drop-shadow(0 0 30px ${marker.color || '#F97316'});
-            }
-            60% {
-              transform: translateY(-5px) scale(1.08);
-              filter: drop-shadow(0 0 12px ${marker.color || '#F97316'});
-            }
-          }
-          @keyframes default-marker-pulse {
-            0%, 100% {
-              transform: scale(1);
-              filter: drop-shadow(0 0 8px ${marker.color || '#EF4444'});
-            }
-            50% {
-              transform: scale(1.3);
-              filter: drop-shadow(0 0 20px ${marker.color || '#EF4444'}) drop-shadow(0 0 30px ${marker.color || '#EF4444'});
-            }
-          }
-          @keyframes default-marker-bounce {
-            0%, 20%, 50%, 80%, 100% {
-              transform: translateY(0) scale(1);
-              filter: drop-shadow(0 0 8px ${marker.color || '#F97316'});
-            }
-            40% {
-              transform: translateY(-15px) scale(1.2);
-              filter: drop-shadow(0 0 20px ${marker.color || '#F97316'}) drop-shadow(0 0 30px ${marker.color || '#F97316'});
-            }
-            60% {
-              transform: translateY(-8px) scale(1.1);
-              filter: drop-shadow(0 0 12px ${marker.color || '#F97316'});
-            }
-          }
-        </style>
-      ` : '';
-
-      return `
-        ${animationCSS}
-        ${customIcon}
-        var marker${index} = L.marker([${marker.latitude}, ${marker.longitude}], {
-          icon: customIcon${index},
-          zIndexOffset: ${zIndex}
-        }).addTo(map);
-
-        marker${index}.bindPopup(
-          '<div style="max-width: 200px;">' +
-            '<h3 style="margin: 0 0 8px 0; color: #333;">${marker.title}</h3>' +
-            ${marker.imageUrl ? `
-              '<img src="${marker.imageUrl}" style="width: 100%; height: 120px; object-fit: cover; border-radius: 8px; margin-bottom: 8px;" />' +
-            ` : `''`} +
-            '<p style="margin: 0; color: #666; font-size: 14px;">${marker.description || ''}</p>' +
-          '</div>'
-        );
-
-        marker${index}.on('click', function() {
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'markerPress',
-            marker: ${JSON.stringify(marker)},
-            index: ${index}
-          }));
-        });
-
-        ${marker.isHighlighted || marker.isAnimated ? `
-          marker${index}.openPopup();
-          map.setView([${marker.latitude}, ${marker.longitude}], ${marker.isAnimated ? '16' : '15'});
-        ` : ''}
-      `;
-    }).join('\n');
+    const markersJS = (markers || [])
+      .map((marker, index) => {
+        return `
+          var m${index} = L.marker([${marker.latitude}, ${marker.longitude}]).addTo(map)
+            .bindPopup('<b>${marker.title || ''}</b><br>${marker.description || ''}');
+          m${index}.on('click', function() {
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+              type: 'markerPress',
+              marker: ${JSON.stringify(marker)},
+              index: ${index}
+            }));
+          });
+        `;
+      })
+      .join('\n');
 
     return `
       <!DOCTYPE html>
@@ -231,61 +70,117 @@ export default function OpenStreetMap({
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
           var map = L.map('map').setView([${latitude}, ${longitude}], ${zoom});
-          
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors'
           }).addTo(map);
 
           ${markersJS}
 
-          // Add route path
           var routeCoords = ${JSON.stringify(routePath.map(p => [p.latitude, p.longitude]))};
           if (routeCoords.length > 0) {
             var polyline = L.polyline(routeCoords, {color: 'green', weight: 5}).addTo(map);
             map.fitBounds(polyline.getBounds());
+
+            // Add start (nav) and destination icons safely
+            var startCoord = routeCoords[0];
+            var endCoord = routeCoords[routeCoords.length - 1];
+
+            var startIcon = L.divIcon({
+              className: 'start-nav-icon',
+              html: '<div style="position:relative;width:40px;height:40px;">\
+                       <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0;">\
+                         <path d="M20 6 L27 24 L20 19 L13 24 Z" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>\
+                       </svg>\
+                     </div>',
+              iconSize: [40, 40],
+              iconAnchor: [20, 20]
+            });
+
+            var destIcon = L.divIcon({
+              className: 'dest-pin-icon',
+              html: '<div style="width:36px;height:36px;">\
+                       <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">\
+                         <path d="M18 2 C11 2 6 7 6 13 C6 22 18 34 18 34 C18 34 30 22 30 13 C30 7 25 2 18 2 Z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2"/>\
+                         <circle cx="18" cy="13" r="5" fill="#FFFFFF"/>\
+                       </svg>\
+                     </div>',
+              iconSize: [36, 36],
+              iconAnchor: [18, 32]
+            });
+
+            L.marker(startCoord, { icon: startIcon, zIndexOffset: 1500 }).addTo(map);
+            L.marker(endCoord, { icon: destIcon, zIndexOffset: 1500 }).addTo(map);
           }
 
-          // Handle map updates from React Native
-          window.updateMapCenter = function(lat, lng, zoom) {
-            map.setView([lat, lng], zoom || ${zoom});
+          window.updateMapCenter = function(lat, lng, zoomLevel) {
+            map.setView([lat, lng], zoomLevel || ${zoom});
           };
 
-          // Handle marker updates
           window.updateMarkers = function(newMarkers) {
-            // Clear existing markers (except the tile layer)
             map.eachLayer(function(layer) {
               if (layer instanceof L.Marker) {
                 map.removeLayer(layer);
               }
             });
-            
-            // Add new markers
             newMarkers.forEach(function(marker, index) {
-              L.marker([marker.latitude, marker.longitude])
-                .addTo(map)
-                .bindPopup('<b>' + marker.title + '</b><br>' + (marker.description || ''))
-                .on('click', function() {
-                  window.ReactNativeWebView.postMessage(JSON.stringify({
-                    type: 'markerPress',
-                    marker: marker,
-                    index: index
-                  }));
-                });
+              var m = L.marker([marker.latitude, marker.longitude]).addTo(map)
+                .bindPopup('<b>' + (marker.title || '') + '</b><br>' + (marker.description || ''));
+              m.on('click', function() {
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'markerPress',
+                  marker: marker,
+                  index: index
+                }));
+              });
             });
           };
 
-          // Handle route path updates
           window.updateRoutePath = function(newRoutePath) {
-            // Remove existing polylines
             map.eachLayer(function(layer) {
               if (layer instanceof L.Polyline) {
                 map.removeLayer(layer);
               }
+              if (layer instanceof L.Marker && layer.options && layer.options.icon && layer.options.icon.options) {
+                var cls = layer.options.icon.options.className;
+                if (cls === 'start-nav-icon' || cls === 'dest-pin-icon') {
+                  map.removeLayer(layer);
+                }
+              }
             });
-
-            if (newRoutePath.length > 0) {
-              var polyline = L.polyline(newRoutePath.map(p => [p.latitude, p.longitude]), {color: 'green', weight: 5}).addTo(map);
+            if (newRoutePath && newRoutePath.length > 0) {
+              var coords = newRoutePath.map(function(p) { return [p.latitude, p.longitude]; });
+              var polyline = L.polyline(coords, {color: 'green', weight: 5}).addTo(map);
               map.fitBounds(polyline.getBounds());
+
+              // Re-add start/destination icons
+              var startCoord = coords[0];
+              var endCoord = coords[coords.length - 1];
+
+              var startIcon = L.divIcon({
+                className: 'start-nav-icon',
+                html: '<div style="position:relative;width:40px;height:40px;">\
+                         <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0;">\
+                           <path d="M20 6 L27 24 L20 19 L13 24 Z" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>\
+                         </svg>\
+                       </div>',
+                iconSize: [40, 40],
+                iconAnchor: [20, 20]
+              });
+
+              var destIcon = L.divIcon({
+                className: 'dest-pin-icon',
+                html: '<div style="width:36px;height:36px;">\
+                         <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">\
+                           <path d="M18 2 C11 2 6 7 6 13 C6 22 18 34 18 34 C18 34 30 22 30 13 C30 7 25 2 18 2 Z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2"/>\
+                           <circle cx="18" cy="13" r="5" fill="#FFFFFF"/>\
+                         </svg>\
+                       </div>',
+                iconSize: [36, 36],
+                iconAnchor: [18, 32]
+              });
+
+              L.marker(startCoord, { icon: startIcon, zIndexOffset: 1500 }).addTo(map);
+              L.marker(endCoord, { icon: destIcon, zIndexOffset: 1500 }).addTo(map);
             }
           };
         </script>
@@ -294,34 +189,31 @@ export default function OpenStreetMap({
     `;
   };
 
-  // Update map center when coordinates change
   useEffect(() => {
     if (webViewRef.current) {
       webViewRef.current.postMessage(JSON.stringify({
         type: 'updateCenter',
         latitude,
         longitude,
-        zoom
+        zoom,
       }));
     }
   }, [latitude, longitude, zoom]);
 
-  // Update markers when they change
   useEffect(() => {
     if (webViewRef.current) {
       webViewRef.current.postMessage(JSON.stringify({
         type: 'updateMarkers',
-        markers
+        markers,
       }));
     }
   }, [markers]);
 
-  // Update route path when it changes
   useEffect(() => {
     if (webViewRef.current) {
       webViewRef.current.postMessage(JSON.stringify({
         type: 'updateRoutePath',
-        routePath
+        routePath,
       }));
     }
   }, [routePath]);
@@ -339,14 +231,16 @@ export default function OpenStreetMap({
 
   const injectedJavaScript = `
     window.addEventListener('message', function(event) {
-      const data = JSON.parse(event.data);
-      if (data.type === 'updateCenter') {
-        window.updateMapCenter(data.latitude, data.longitude, data.zoom);
-      } else if (data.type === 'updateMarkers') {
-        window.updateMarkers(data.markers);
-      } else if (data.type === 'updateRoutePath') {
-        window.updateRoutePath(data.routePath);
-      }
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'updateCenter') {
+          window.updateMapCenter(data.latitude, data.longitude, data.zoom);
+        } else if (data.type === 'updateMarkers') {
+          window.updateMarkers(data.markers);
+        } else if (data.type === 'updateRoutePath') {
+          window.updateRoutePath(data.routePath);
+        }
+      } catch (e) {}
     });
     true;
   `;

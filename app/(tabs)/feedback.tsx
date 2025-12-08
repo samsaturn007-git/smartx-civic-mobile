@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, TouchableOpacity, Image, TextInput, ScrollView, Platform, Animated, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import ReusableHeader from '@/components/ReusableHeader';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCity } from '@/providers/CityProvider';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+//
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system';
 import * as Location from 'expo-location';
@@ -437,7 +438,7 @@ export default function FeedbackScreen() {
   const stats = getIssueStats();
 
   return (
-    <View className="flex-1 bg-gray-900">
+    <SafeAreaView className="flex-1 bg-gray-900">
       <LinearGradient
         colors={['rgba(37, 99, 235, 0.3)', 'rgba(16, 185, 129, 0.2)', 'rgba(0, 0, 0, 0)']}
         style={{ position: 'absolute', width: '100%', height: 500 }}
@@ -456,6 +457,7 @@ export default function FeedbackScreen() {
           ref={scrollViewRef}
           className="flex-1"
           showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: Platform.OS === 'android' ? 140 : 48 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -517,74 +519,81 @@ export default function FeedbackScreen() {
             >
               <Text className="text-white text-lg font-semibold mb-3">Filter & Sort</Text>
 
-              <View className="flex-row justify-between mb-3">
-                <TouchableOpacity
-                  onPress={() => setFilterType('all')}
-                  className={`px-4 py-2 rounded-xl flex-1 mr-2 ${
-                    filterType === 'all' ? 'bg-blue-600 shadow-blue-500/30' : 'bg-gray-700/50'
-                  }`}
-                >
-                  <Text className={`text-center font-medium ${
-                    filterType === 'all' ? 'text-white' : 'text-gray-300'
-                  }`}>All</Text>
-                </TouchableOpacity>
+              <View className="flex-col space-y-3">
+                {/* Row 1: All, Environmental */}
+                <View className="flex-row justify-between space-x-3">
+                  <TouchableOpacity
+                    onPress={() => setFilterType('all')}
+                    className={`px-4 py-3 rounded-xl flex-1 shadow-md shadow-purple-500/30 border border-purple-500/50 ${
+                      filterType === 'all' ? 'bg-blue-600' : 'bg-gray-700/50'
+                    }`}
+                  >
+                    <Text className={`text-center font-medium ${
+                      filterType === 'all' ? 'text-white' : 'text-gray-300'
+                    }`}>All</Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  onPress={() => setFilterType('environmental_hazard')}
-                  className={`px-4 py-2 rounded-xl flex-1 mx-1 ${
-                    filterType === 'environmental_hazard' ? 'bg-green-600 shadow-green-500/30' : 'bg-gray-700/50'
-                  }`}
-                >
-                  <Text className={`text-center font-medium ${
-                    filterType === 'environmental_hazard' ? 'text-white' : 'text-gray-300'
-                  }`}>Environmental</Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setFilterType('environmental_hazard')}
+                    className={`px-4 py-3 rounded-xl flex-1 shadow-md shadow-purple-500/30 border border-purple-500/50 ${
+                      filterType === 'environmental_hazard' ? 'bg-green-600' : 'bg-gray-700/50'
+                    }`}
+                  >
+                    <Text className={`text-center font-medium ${
+                      filterType === 'environmental_hazard' ? 'text-white' : 'text-gray-300'
+                    }`}>Environmental</Text>
+                  </TouchableOpacity>
+                </View>
 
-                <TouchableOpacity
-                  onPress={() => setFilterType('accident')}
-                  className={`px-4 py-2 rounded-xl flex-1 ml-2 ${
-                    filterType === 'accident' ? 'bg-red-600 shadow-red-500/30' : 'bg-gray-700/50'
-                  }`}
-                >
-                  <Text className={`text-center font-medium ${
-                    filterType === 'accident' ? 'text-white' : 'text-gray-300'
-                  }`}>Accidents</Text>
-                </TouchableOpacity>
-              </View>
+                {/* Row 2: Accidents, Most Upvoted */}
+                <View className="flex-row justify-between space-x-3">
+                  <TouchableOpacity
+                    onPress={() => setFilterType('accident')}
+                    className={`px-4 py-3 rounded-xl flex-1 shadow-md shadow-purple-500/30 border border-purple-500/50 ${
+                      filterType === 'accident' ? 'bg-red-600' : 'bg-gray-700/50'
+                    }`}
+                  >
+                    <Text className={`text-center font-medium ${
+                      filterType === 'accident' ? 'text-white' : 'text-gray-300'
+                    }`}>Accidents</Text>
+                  </TouchableOpacity>
 
-              <View className="flex-row justify-between">
-                <TouchableOpacity
-                  onPress={() => setSortBy('upvotes')}
-                  className={`px-3 py-2 rounded-lg flex-1 mr-1 ${
-                    sortBy === 'upvotes' ? 'bg-blue-600/30 border border-blue-500' : 'bg-gray-700/30'
-                  }`}
-                >
-                  <Text className={`text-center text-sm ${
-                    sortBy === 'upvotes' ? 'text-blue-300' : 'text-gray-400'
-                  }`}>Most Upvoted</Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setSortBy('upvotes')}
+                    className={`px-4 py-3 rounded-xl flex-1 shadow-md shadow-purple-500/30 border border-purple-500/50 ${
+                      sortBy === 'upvotes' ? 'bg-blue-600/30' : 'bg-gray-700/30'
+                    }`}
+                  >
+                    <Text className={`text-center text-base ${
+                      sortBy === 'upvotes' ? 'text-blue-300' : 'text-gray-400'
+                    }`}>Most Upvoted</Text>
+                  </TouchableOpacity>
+                </View>
 
-                <TouchableOpacity
-                  onPress={() => setSortBy('newest')}
-                  className={`px-3 py-2 rounded-lg flex-1 mx-1 ${
-                    sortBy === 'newest' ? 'bg-blue-600/30 border border-blue-500' : 'bg-gray-700/30'
-                  }`}
-                >
-                  <Text className={`text-center text-sm ${
-                    sortBy === 'newest' ? 'text-blue-300' : 'text-gray-400'
-                  }`}>Newest</Text>
-                </TouchableOpacity>
+                {/* Row 3: Newest, Most Discussed */}
+                <View className="flex-row justify-between space-x-3">
+                  <TouchableOpacity
+                    onPress={() => setSortBy('newest')}
+                    className={`px-4 py-3 rounded-xl flex-1 shadow-md shadow-purple-500/30 border border-purple-500/50 ${
+                      sortBy === 'newest' ? 'bg-blue-600/30' : 'bg-gray-700/50'
+                    }`}
+                  >
+                    <Text className={`text-center text-base ${
+                      sortBy === 'newest' ? 'text-blue-300' : 'text-gray-400'
+                    }`}>Newest</Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  onPress={() => setSortBy('downvotes')}
-                  className={`px-3 py-2 rounded-lg flex-1 ml-1 ${
-                    sortBy === 'downvotes' ? 'bg-blue-600/30 border border-blue-500' : 'bg-gray-700/30'
-                  }`}
-                >
-                  <Text className={`text-center text-sm ${
-                    sortBy === 'downvotes' ? 'text-blue-300' : 'text-gray-400'
-                  }`}>Most Discussed</Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setSortBy('downvotes')}
+                    className={`px-4 py-3 rounded-xl flex-1 shadow-md shadow-purple-500/30 border border-purple-500/50 ${
+                      sortBy === 'downvotes' ? 'bg-blue-600/30' : 'bg-gray-700/30'
+                    }`}
+                  >
+                    <Text className={`text-center text-base ${
+                      sortBy === 'downvotes' ? 'text-blue-300' : 'text-gray-400'
+                    }`}>Most Discussed</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </LinearGradient>
             {/* Enhanced Upload Section */}
@@ -604,12 +613,12 @@ export default function FeedbackScreen() {
                 </View>
               </View>
 
-              <View className="flex-row justify-between mb-6">
+              <View className="flex-row justify-center mb-6">
                 <LinearGradient
                   colors={['#3B82F6', '#2563EB', '#1D4ED8']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  className="rounded-2xl shadow-xl shadow-blue-500/40 flex-1 mr-3"
+                  className="rounded-2xl shadow-xl shadow-blue-500/40 w-1/2"
                 >
                   <TouchableOpacity
                     onPress={takeMedia}
@@ -620,24 +629,6 @@ export default function FeedbackScreen() {
                     </View>
                     <Text className="text-white font-bold text-lg">Capture</Text>
                     <Text className="text-blue-100 text-xs mt-1">Take photo/video</Text>
-                  </TouchableOpacity>
-                </LinearGradient>
-
-                <LinearGradient
-                  colors={['#10B981', '#059669', '#047857']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  className="rounded-2xl shadow-xl shadow-green-500/40 flex-1 ml-3"
-                >
-                  <TouchableOpacity
-                    onPress={pickMedia}
-                    className="items-center p-5"
-                  >
-                    <View className="bg-white/20 rounded-full p-3 mb-3">
-                      <Ionicons name="images" size={28} color="white" />
-                    </View>
-                    <Text className="text-white font-bold text-lg">Upload</Text>
-                    <Text className="text-green-100 text-xs mt-1">From gallery</Text>
                   </TouchableOpacity>
                 </LinearGradient>
               </View>
@@ -1046,6 +1037,6 @@ export default function FeedbackScreen() {
           </SafeAreaView>
         </ScrollView>
       </Animated.View>
-    </View>
+    </SafeAreaView>
   );
 }

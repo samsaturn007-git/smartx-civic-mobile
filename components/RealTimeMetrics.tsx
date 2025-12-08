@@ -282,10 +282,10 @@ function MetricCard({
     >
       <LinearGradient
         colors={[metric.color + '20', metric.color + '10', 'rgba(17, 24, 39, 0.95)']}
-        className="rounded-2xl p-4 border border-gray-600/30"
+        className="rounded-2xl p-4 border border-gray-600/30 h-44"
         style={{ backgroundColor: 'rgba(17, 24, 39, 0.95)' }}
       >
-        <View className="items-center">
+        <View className="flex-1 items-center justify-between">
           {/* Icon */}
           <View
             className="w-12 h-12 rounded-xl items-center justify-center mb-3"
@@ -316,24 +316,28 @@ function MetricCard({
           </Text>
 
           {/* Label */}
-          <Text className="text-white text-xs font-medium text-center mb-1">
+          <Text numberOfLines={1} className="text-white text-xs font-medium text-center mb-1">
             {metric.label}
           </Text>
 
           {/* Status */}
-          {metric.status && (
-            <View
-              className="px-2 py-1 rounded-full"
-              style={{ backgroundColor: metric.color + '20' }}
-            >
-              <Text
-                className="text-xs font-medium"
-                style={{ color: metric.color }}
+          <View style={{ minHeight: 22 }}>
+            {metric.status ? (
+              <View
+                className="px-2 py-1 rounded-full self-center"
+                style={{ backgroundColor: metric.color + '20' }}
               >
-                {metric.status}
-              </Text>
-            </View>
-          )}
+                <Text
+                  className="text-xs font-medium"
+                  style={{ color: metric.color }}
+                >
+                  {metric.status}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ height: 22 }} />
+            )}
+          </View>
         </View>
       </LinearGradient>
     </Animated.View>

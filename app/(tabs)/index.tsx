@@ -4,16 +4,19 @@ import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../providers/AuthProvider';
 import { useCity } from '../../providers/CityProvider';
-import AQIWidget from '../../components/AQIWidget';
-import WeatherWidget from '../../components/WeatherWidget';
+// Removed WeatherWidget and AQIWidget to avoid redundancy with HomeForecastMock
 import CO2Widget from '../../components/CO2Widget';
-import EnvironmentalScoreWidget from '../../components/EnvironmentalScoreWidget';
-import EnhancedQuickActions from '../../components/EnhancedQuickActions';
+// Replaced EnvironmentalScoreWidget with mock Forecast UI (UI-only change)
+import HomeForecastMock from '../../components/HomeForecastMock';
+import SearchLocationNCR from '../../components/SearchLocationNCR';
+// Removed EnhancedQuickActions
 import RealTimeMetrics from '../../components/RealTimeMetrics';
 import { fetchEnhancedEnvironmentalData, type EnhancedEnvironmentalData } from '../../utils/enhancedEnvironmentalData';
 import { subscribeToEnvironmentalUpdates } from '../../services/realTimeEnvironmentalService';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Location from 'expo-location';
+import { fetchCpcbByCoords } from '../../services/cpcbService';
 
 interface User {
   id: string;
@@ -32,12 +35,14 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
   const headerOpacity = useRef(new Animated.Value(0)).current;
   const dropdownAnim = useRef(new Animated.Value(0)).current;
+  const autoLocatedRef = useRef(false);
 
   // Screen dimensions
   const { width: screenWidth } = Dimensions.get('window');
@@ -68,10 +73,19 @@ export default function Dashboard() {
       if (showLoading) setLoading(true);
       setError(null);
 
-      const data = await fetchEnhancedEnvironmentalData(selectedCity);
-      // console.log('Fetched environmental data:', data);
-      // console.log('Temperature value:', data.current.temperature, typeof data.current.temperature);
-      setEnvironmentalData(data);
+      // Try CPCB with coords if configured; fallback to existing
+      if (coords && process.env.EXPO_PUBLIC_CPCB_BASE_URL && process.env.EXPO_PUBLIC_CPCB_API_KEY) {
+        const cpcb = await fetchCpcbByCoords(coords.lat, coords.lon);
+        if (cpcb) {
+          setEnvironmentalData(cpcb);
+        } else {
+          const data = await fetchEnhancedEnvironmentalData(selectedCity);
+          setEnvironmentalData(data);
+        }
+      } else {
+        const data = await fetchEnhancedEnvironmentalData(selectedCity);
+        setEnvironmentalData(data);
+      }
 
       // Content is now always visible - no fade animations needed
     } catch (error) {
@@ -80,11 +94,57 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [selectedCity]);
+  }, [selectedCity, coords]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Ask for location permission and auto-select nearest city without breaking existing flow
+  useEffect(() => {
+    const requestAndLocate = async () => {
+      try {
+        if (autoLocatedRef.current) return;
+        autoLocatedRef.current = true;
+
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') return; // Respect user choice; no changes to flow
+
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        const { latitude, longitude } = pos.coords;
+        setCoords({ lat: latitude, lon: longitude });
+
+        // Nearest known city mapping (kept local to avoid altering providers)
+        const CITY_COORDS: Record<string, { lat: number; lon: number; label: string }> = {
+          'thane': { lat: 19.2183, lon: 72.9781, label: 'Thane' },
+          'borivali': { lat: 19.2307, lon: 72.8567, label: 'Borivali' },
+          'pune': { lat: 18.5204, lon: 73.8567, label: 'Pune' },
+          'nashik': { lat: 19.9975, lon: 73.7898, label: 'Nashik' },
+          'kharghar': { lat: 19.0330, lon: 73.0297, label: 'Kharghar' },
+          'panvel': { lat: 18.9894, lon: 73.1175, label: 'Panvel' },
+        };
+
+        const dist2 = (aLat: number, aLon: number, bLat: number, bLon: number) => {
+          const dLat = aLat - bLat; const dLon = aLon - bLon; return dLat * dLat + dLon * dLon;
+        };
+
+        let nearestKey = selectedCity;
+        let best = Number.POSITIVE_INFINITY;
+        Object.entries(CITY_COORDS).forEach(([key, c]) => {
+          const d = dist2(latitude, longitude, c.lat, c.lon);
+          if (d < best) { best = d; nearestKey = key; }
+        });
+
+        if (nearestKey && nearestKey !== selectedCity) {
+          await handleCitySelect(nearestKey);
+        }
+      } catch (e) {
+        console.warn('Location permission/lookup failed:', e);
+      }
+    };
+
+    requestAndLocate();
+  }, [selectedCity, handleCitySelect]);
 
   // Real-time data subscription
   useEffect(() => {
@@ -129,10 +189,21 @@ export default function Dashboard() {
 
   // City selection handler
   const handleCitySelect = useCallback(async (cityValue: string) => {
-    setShowCityDropdown(false);
-    if (cityValue !== selectedCity) {
-      setSelectedCity(cityValue);
-      // Data will automatically refresh due to useEffect dependency on selectedCity
+    try {
+      if (cityValue !== selectedCity) {
+        // Update provider city
+        setSelectedCity(cityValue);
+      }
+      // Fetch immediately for the chosen city to ensure data updates
+      setLoading(true);
+      setError(null);
+      const data = await fetchEnhancedEnvironmentalData(cityValue);
+      setEnvironmentalData(data);
+    } catch (err) {
+      console.error('Error changing city:', err);
+      setError('Failed to load data for the selected city.');
+    } finally {
+      setLoading(false);
     }
   }, [selectedCity, setSelectedCity]);
 
@@ -367,31 +438,52 @@ export default function Dashboard() {
               </TouchableOpacity>
             </View>
 
-            {/* Enhanced Environmental Score Widget */}
-            <EnvironmentalScoreWidget
-              score={environmentalScore}
-              aqi={airQualityData.current}
-              co2={co2Data.current}
-              temperature={weatherData.temp}
+            {/* NCR search card removed as requested */}
+
+            {/* Home Forecast Mock (UI-only, uses existing data) */}
+            <HomeForecastMock
+              forecast={{
+                temperature: weatherData.temp,
+                windSpeed: weatherData.windSpeed,
+                humidity: weatherData.humidity,
+              }}
+              hourly={environmentalData!.hourly.map(h => ({
+                hour: h.hour || '00:00',
+                temperature: Math.round(getSafeValue(h.temperature, weatherData.temp)),
+                windSpeed: Math.round(getSafeValue(h.windSpeed, weatherData.windSpeed)),
+                rainChance: Math.round(getSafeValue(h.rainChance, weatherData.chanceOfRain)),
+              }))}
+              airQuality={{
+                aqi: airQualityData.current,
+                category: airQualityData.status,
+                pm25: airQualityData.pm25,
+                pm10: airQualityData.pm10,
+              }}
+              daily={environmentalData!.daily.map(d => ({
+                date: d.date,
+                tempHigh: Math.round(getSafeValue(d.tempHigh, weatherData.high)),
+                tempLow: Math.round(getSafeValue(d.tempLow, weatherData.low)),
+                aqi: Math.round(getSafeValue(d.aqi, airQualityData.current)),
+              }))}
+              atmosphere={{
+                co2ppm: co2Data.current,
+                status: co2Data.status,
+                gases: {
+                  no2: airQualityData.no2,
+                  o3: airQualityData.o3,
+                  so2: airQualityData.so2,
+                  co: airQualityData.co,
+                  co2: co2Data.current,
+                },
+              }}
             />
           </View>
 
-          {/* Enhanced Widgets */}
+          {/* Enhanced Widgets (avoid redundancy: Weather & AQI merged into HomeForecastMock) */}
           <View className="px-6 space-y-6">
-            {/* Weather Widget */}
-            <View className="shadow-2xl shadow-purple-500/20">
-              <WeatherWidget data={weatherData} city={selectedCity} />
-            </View>
+            {/* Removed WeatherWidget and AQIWidget to match new card and avoid duplication */}
 
-            {/* AQI Widget */}
-            <View className="shadow-2xl shadow-blue-500/20">
-              <AQIWidget data={airQualityData} city={selectedCity} />
-            </View>
-
-            {/* CO2 Widget */}
-            <View className="shadow-2xl shadow-green-500/20">
-              <CO2Widget data={co2Data} city={selectedCity} />
-            </View>
+            {/* Atmosphere content moved into HomeForecastMock Atmosphere tab */}
 
             {/* Real-Time Metrics */}
             <RealTimeMetrics
@@ -417,40 +509,7 @@ export default function Dashboard() {
               city={selectedCityLabel}
             />
 
-            {/* Enhanced Smart Insights */}
-            <View className="bg-gray-800/40 backdrop-blur-lg p-6 rounded-3xl border border-gray-700/30 mt-6">
-              <View className="flex-row items-center mb-4">
-                <MaterialCommunityIcons name="lightbulb-on" size={24} color="#8B5CF6" />
-                <Text className="text-white font-bold text-lg ml-3">Smart Insights</Text>
-              </View>
-              <View className="space-y-3">
-                {environmentalData!.current.co2 > 1000 ? (
-                  <InsightTip
-                    icon="window-maximize"
-                    title="Ventilation Alert"
-                    description="CO₂ levels are high. Open windows for fresh air."
-                    color="#EF4444"
-                  />
-                ) : null}
-                {environmentalData!.current.humidity > 60 ? (
-                  <InsightTip
-                    icon="water-percent"
-                    title="Humidity Check"
-                    description="High humidity detected. Consider dehumidification."
-                    color="#3B82F6"
-                  />
-                ) : null}
-                <InsightTip
-                  icon="leaf"
-                  title="Eco-Friendly Living"
-                  description="Maintain optimal conditions for energy efficiency."
-                  color="#22C55E"
-                />
-              </View>
-            </View>
-
-            {/* Enhanced Quick Actions Component */}
-            <EnhancedQuickActions />
+            {/* Smart Insights and Quick Actions removed per request */}
           </View>
         </ScrollView>
 
@@ -505,8 +564,7 @@ export default function Dashboard() {
                     <TouchableOpacity
                       key={city.value}
                       onPress={() => handleCitySelect(city.value)}
-                      className={`px-6 py-4 border-b border-gray-600/30 ${city.value === selectedCity ? 'bg-purple-600/30' : ''
-                        }`}
+                      className={`px-6 py-4 border-b border-gray-600/30 ${city.value === selectedCity ? 'bg-purple-600/30' : ''}`}
                       style={city.value === selectedCity ? { backgroundColor: 'rgba(139, 92, 246, 0.3)' } : {}}
                       activeOpacity={0.7}
                     >
@@ -518,8 +576,7 @@ export default function Dashboard() {
                             color={city.value === selectedCity ? "#8B5CF6" : "#6B7280"}
                           />
                           <Text
-                            className={`ml-3 text-lg font-medium ${city.value === selectedCity ? 'text-purple-400' : 'text-white'
-                              }`}
+                            className={`ml-3 text-lg font-medium ${city.value === selectedCity ? 'text-purple-400' : 'text-white'}`}
                           >
                             {city.label}
                           </Text>

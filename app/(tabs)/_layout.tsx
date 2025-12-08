@@ -54,9 +54,19 @@ export default function TabLayout() {
       <Tabs.Screen
         name="emergency"
         options={{
-          title: 'Emergency',
+          title: 'Navigation',
           tabBarIcon: ({ focused, color }) => (
             <Ionicons name={focused ? 'alert-circle' : 'alert-circle-outline'} size={24} color={color} />
+          ),
+        }}
+      />
+      {/* Swap positions: Inbox before Profile */}
+      <Tabs.Screen
+        name="inbox"
+        options={{
+          title: 'Inbox',
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'mail' : 'mail-outline'} size={24} color={color} />
           ),
         }}
       />

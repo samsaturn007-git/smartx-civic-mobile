@@ -16,7 +16,7 @@ import { subscribeToEnvironmentalUpdates } from '../../services/realTimeEnvironm
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
-import { fetchCpcbByCoords } from '../../services/cpcbService';
+import { fetchCpcbByCoords, fetchCpcbByCityLabel } from '../../services/cpcbService';
 
 interface User {
   id: string;
@@ -34,8 +34,9 @@ export default function Dashboard() {
   const [environmentalData, setEnvironmentalData] = useState<EnhancedEnvironmentalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [showCityDropdown, setShowCityDropdown] = useState(false); // dropdown disabled
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [displayCityLabel, setDisplayCityLabel] = useState<string>(selectedCityLabel);
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -73,11 +74,14 @@ export default function Dashboard() {
       if (showLoading) setLoading(true);
       setError(null);
 
-      // Try CPCB with coords if configured; fallback to existing
-      if (coords && process.env.EXPO_PUBLIC_CPCB_BASE_URL && process.env.EXPO_PUBLIC_CPCB_API_KEY) {
-        const cpcb = await fetchCpcbByCoords(coords.lat, coords.lon);
-        if (cpcb) {
-          setEnvironmentalData(cpcb);
+      // Prefer CPCB RSS by reverse-geocoded city label; fallback to coords/API
+      const cpcbByCity = displayCityLabel ? await fetchCpcbByCityLabel(displayCityLabel) : null;
+      if (cpcbByCity) {
+        setEnvironmentalData(cpcbByCity);
+      } else if (coords) {
+        const cpcbByCoords = await fetchCpcbByCoords(coords.lat, coords.lon);
+        if (cpcbByCoords) {
+          setEnvironmentalData(cpcbByCoords);
         } else {
           const data = await fetchEnhancedEnvironmentalData(selectedCity);
           setEnvironmentalData(data);
@@ -94,7 +98,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [selectedCity, coords]);
+  }, [selectedCity, displayCityLabel, coords]);
 
   useEffect(() => {
     fetchData();
@@ -114,37 +118,23 @@ export default function Dashboard() {
         const { latitude, longitude } = pos.coords;
         setCoords({ lat: latitude, lon: longitude });
 
-        // Nearest known city mapping (kept local to avoid altering providers)
-        const CITY_COORDS: Record<string, { lat: number; lon: number; label: string }> = {
-          'thane': { lat: 19.2183, lon: 72.9781, label: 'Thane' },
-          'borivali': { lat: 19.2307, lon: 72.8567, label: 'Borivali' },
-          'pune': { lat: 18.5204, lon: 73.8567, label: 'Pune' },
-          'nashik': { lat: 19.9975, lon: 73.7898, label: 'Nashik' },
-          'kharghar': { lat: 19.0330, lon: 73.0297, label: 'Kharghar' },
-          'panvel': { lat: 18.9894, lon: 73.1175, label: 'Panvel' },
-        };
+        // Reverse geocode to get a human-readable city name
+        try {
+          const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+          const place = places[0];
+          const cityName = place?.city || place?.subregion || place?.region || 'Your Location';
+          setDisplayCityLabel(cityName);
+        } catch {}
 
-        const dist2 = (aLat: number, aLon: number, bLat: number, bLon: number) => {
-          const dLat = aLat - bLat; const dLon = aLon - bLon; return dLat * dLat + dLon * dLon;
-        };
-
-        let nearestKey = selectedCity;
-        let best = Number.POSITIVE_INFINITY;
-        Object.entries(CITY_COORDS).forEach(([key, c]) => {
-          const d = dist2(latitude, longitude, c.lat, c.lon);
-          if (d < best) { best = d; nearestKey = key; }
-        });
-
-        if (nearestKey && nearestKey !== selectedCity) {
-          await handleCitySelect(nearestKey);
-        }
+        // Trigger data fetch using new coords/city label
+        await fetchData();
       } catch (e) {
         console.warn('Location permission/lookup failed:', e);
       }
     };
 
     requestAndLocate();
-  }, [selectedCity, handleCitySelect]);
+  }, [selectedCity, fetchData]);
 
   // Real-time data subscription
   useEffect(() => {
@@ -207,23 +197,11 @@ export default function Dashboard() {
     }
   }, [selectedCity, setSelectedCity]);
 
-  // Dropdown animation
+  // Dropdown disabled: keep animation refs unused intentionally
   const toggleDropdown = useCallback(() => {
-    if (showCityDropdown) {
-      Animated.timing(dropdownAnim, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }).start(() => setShowCityDropdown(false));
-    } else {
-      setShowCityDropdown(true);
-      Animated.timing(dropdownAnim, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [showCityDropdown, dropdownAnim]);
+    // no-op: manual city selection disabled
+    return;
+  }, []);
 
 
 
@@ -403,15 +381,13 @@ export default function Dashboard() {
                   {formattedDate} • {formattedTime}
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={toggleDropdown}
+              <View
                 className="bg-gray-800/80 backdrop-blur-lg rounded-2xl px-4 py-2 border border-gray-600/50"
-                activeOpacity={0.7}
               >
                 <View className="flex-row items-center">
                   <MaterialCommunityIcons name="map-marker" size={16} color="#8B5CF6" />
-                  <Text className="text-white font-medium ml-2">{selectedCityLabel}</Text>
-                  {loading && !showCityDropdown ? (
+                  <Text className="text-white font-medium ml-2">{displayCityLabel}</Text>
+                  {loading ? (
                     <Animated.View
                       style={{
                         transform: [
@@ -426,16 +402,9 @@ export default function Dashboard() {
                     >
                       <MaterialCommunityIcons name="loading" size={16} color="#8B5CF6" style={{ marginLeft: 8 }} />
                     </Animated.View>
-                  ) : (
-                    <MaterialCommunityIcons
-                      name={showCityDropdown ? "chevron-up" : "chevron-down"}
-                      size={16}
-                      color="#8B5CF6"
-                      style={{ marginLeft: 8 }}
-                    />
-                  )}
+                  ) : null}
                 </View>
-              </TouchableOpacity>
+              </View>
             </View>
 
             {/* NCR search card removed as requested */}
@@ -513,85 +482,7 @@ export default function Dashboard() {
           </View>
         </ScrollView>
 
-        {/* City Dropdown Modal */}
-        <Modal
-          visible={showCityDropdown}
-          transparent={true}
-          animationType="none"
-          onRequestClose={() => setShowCityDropdown(false)}
-        >
-          <TouchableOpacity
-            className="flex-1 bg-black/50"
-            activeOpacity={1}
-            onPress={() => setShowCityDropdown(false)}
-          >
-            <View className="flex-1 justify-start pt-20 px-6">
-              <Animated.View
-                style={{
-                  opacity: dropdownAnim,
-                  transform: [
-                    {
-                      translateY: dropdownAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-20, 0],
-                      }),
-                    },
-                    {
-                      scale: dropdownAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.95, 1],
-                      }),
-                    },
-                  ],
-                  backgroundColor: 'rgba(31, 41, 55, 0.98)',
-                }}
-                className="bg-gray-800 backdrop-blur-lg rounded-3xl border border-gray-600/70 overflow-hidden"
-              >
-                <LinearGradient
-                  colors={['rgba(139, 92, 246, 0.1)', 'rgba(59, 130, 246, 0.05)', 'transparent']}
-                  className="absolute inset-0"
-                />
-
-                {/* Dropdown Header */}
-                <View className="px-6 py-4 border-b border-gray-600/50">
-                  <Text className="text-white text-lg font-bold">Select City</Text>
-                  <Text className="text-gray-300 text-sm mt-1">Choose your location for environmental data</Text>
-                </View>
-
-                {/* City Options */}
-                <ScrollView className="max-h-80">
-                  {cities.map((city) => (
-                    <TouchableOpacity
-                      key={city.value}
-                      onPress={() => handleCitySelect(city.value)}
-                      className={`px-6 py-4 border-b border-gray-600/30 ${city.value === selectedCity ? 'bg-purple-600/30' : ''}`}
-                      style={city.value === selectedCity ? { backgroundColor: 'rgba(139, 92, 246, 0.3)' } : {}}
-                      activeOpacity={0.7}
-                    >
-                      <View className="flex-row items-center justify-between">
-                        <View className="flex-row items-center">
-                          <MaterialCommunityIcons
-                            name="map-marker"
-                            size={20}
-                            color={city.value === selectedCity ? "#8B5CF6" : "#6B7280"}
-                          />
-                          <Text
-                            className={`ml-3 text-lg font-medium ${city.value === selectedCity ? 'text-purple-400' : 'text-white'}`}
-                          >
-                            {city.label}
-                          </Text>
-                        </View>
-                        {city.value === selectedCity && (
-                          <MaterialCommunityIcons name="check-circle" size={20} color="#8B5CF6" />
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </Animated.View>
-            </View>
-          </TouchableOpacity>
-        </Modal>
+        {/* City Dropdown removed: auto-location enforced */}
       </SafeAreaView>
     </View>
   );

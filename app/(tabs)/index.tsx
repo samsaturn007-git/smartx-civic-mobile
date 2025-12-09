@@ -12,7 +12,7 @@ import SearchLocationNCR from '../../components/SearchLocationNCR';
 // Removed EnhancedQuickActions
 import RealTimeMetrics from '../../components/RealTimeMetrics';
 import { fetchEnhancedEnvironmentalData, type EnhancedEnvironmentalData } from '../../utils/enhancedEnvironmentalData';
-import { subscribeToEnvironmentalUpdates } from '../../services/realTimeEnvironmentalService';
+import { subscribeToEnvironmentalUpdatesByCoords } from '../../services/realTimeEnvironmentalService';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
@@ -136,22 +136,28 @@ export default function Dashboard() {
     requestAndLocate();
   }, [selectedCity, fetchData]);
 
-  // Real-time data subscription
+  // Real-time data subscription using live coordinates
   useEffect(() => {
-    if (!selectedCity) return;
+    if (!coords) return;
 
-    const unsubscribe = subscribeToEnvironmentalUpdates(selectedCity, async (realTimeData) => {
+    const unsubscribe = subscribeToEnvironmentalUpdatesByCoords(coords.lat, coords.lon, async (realTimeData) => {
       try {
-        // Convert real-time data to enhanced format and update state
-        const enhancedData = await fetchEnhancedEnvironmentalData(selectedCity);
-        setEnvironmentalData(enhancedData);
+        // Prefer CPCB by coords if available
+        const cpcbByCoords = await fetchCpcbByCoords(coords.lat, coords.lon);
+        if (cpcbByCoords) {
+          setEnvironmentalData(cpcbByCoords);
+        } else {
+          // Fallback to existing hardcoded city data for visuals
+          const enhancedData = await fetchEnhancedEnvironmentalData(selectedCity);
+          setEnvironmentalData(enhancedData);
+        }
       } catch (error) {
         console.error('Error updating real-time data:', error);
       }
     });
 
     return unsubscribe;
-  }, [selectedCity]);
+  }, [coords, selectedCity]);
 
   // Loading spinner animation (using separate animation value)
   const spinAnim = useRef(new Animated.Value(0)).current;

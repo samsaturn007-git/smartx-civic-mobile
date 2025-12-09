@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Text, TouchableOpacity, View, SafeAreaView, Modal, ScrollView, Platform } from 'react-native';
+import { Text, TouchableOpacity, View, SafeAreaView, Modal, ScrollView, Platform, TextInput, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { User, AuthError } from '@supabase/supabase-js';
@@ -13,6 +13,7 @@ interface ProfileSettings {
   hasDependent: boolean | null;
   allergies: string[];
   smokingStatus: 'frequent' | 'rare' | 'never' | null;
+  otherDifficulties?: string | null;
 }
 
 interface ProfileProps {
@@ -38,7 +39,8 @@ export default function Profile({ user, signOut }: ProfileProps) {
     age: 29,
     hasDependent: null,
     allergies: [],
-    smokingStatus: null
+    smokingStatus: null,
+    otherDifficulties: null,
   });
   const [showAllergiesModal, setShowAllergiesModal] = useState(false);
   const [showAgeModal, setShowAgeModal] = useState(false);
@@ -61,7 +63,14 @@ export default function Profile({ user, signOut }: ProfileProps) {
 
       if (error) throw error;
       if (data) {
-        setSettings(data);
+        setSettings({
+          gender: (data as any).gender ?? null,
+          age: (data as any).age ?? 29,
+          hasDependent: (data as any).hasDependent ?? null,
+          allergies: (data as any).allergies ?? [],
+          smokingStatus: (data as any).smokingStatus ?? null,
+          otherDifficulties: (data as any).otherDifficulties ?? null,
+        });
       }
     } catch (error) {
       console.error('Error loading profile settings:', error);
@@ -71,17 +80,27 @@ export default function Profile({ user, signOut }: ProfileProps) {
   const saveProfileSettings = async () => {
     setIsSaving(true);
     try {
-      const { error } = await supabase
-        .from('UserSettings')
-        .upsert({
-          user_id: user.id,
-          gender: settings.gender,
-          age: settings.age,
-          hasDependent: settings.hasDependent,
-          allergies: settings.allergies,
-          smokingStatus: settings.smokingStatus
-        });
+      const payload = {
+        user_id: user.id,
+        gender: settings.gender,
+        age: settings.age,
+        hasDependent: settings.hasDependent,
+        allergies: settings.allergies,
+        smokingStatus: settings.smokingStatus,
+        otherDifficulties: settings.otherDifficulties ?? null,
+        updated_at: new Date().toISOString(),
+      };
 
+      const upsertPromise = supabase
+        .from('UserSettings')
+        .upsert(payload, { onConflict: 'user_id' });
+
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Save timed out. Please check network or permissions.')), 12000)
+      );
+
+      const result: any = await Promise.race([upsertPromise, timeoutPromise]);
+      const error = result?.error;
       if (error) throw error;
       alert('Settings saved successfully!');
     } catch (error: any) {
@@ -161,22 +180,30 @@ export default function Profile({ user, signOut }: ProfileProps) {
         <View className="mb-6">
           <Text className="text-white mb-3">Do you have a child or an elder with you?</Text>
           <View className="flex-row space-x-4">
-            <TouchableOpacity
+            <Pressable
+              accessibilityRole="button"
               onPress={() => setSettings(prev => ({ ...prev, hasDependent: true }))}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.85 : 1,
+              })}
               className={`px-6 py-2 rounded-full ${
                 settings.hasDependent === true ? 'bg-blue-500' : 'bg-gray-700'
               }`}
             >
               <Text className="text-white">Yes</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
               onPress={() => setSettings(prev => ({ ...prev, hasDependent: false }))}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.85 : 1,
+              })}
               className={`px-6 py-2 rounded-full ${
                 settings.hasDependent === false ? 'bg-blue-500' : 'bg-gray-700'
               }`}
             >
               <Text className="text-white">No</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
 
@@ -222,6 +249,28 @@ export default function Profile({ user, signOut }: ProfileProps) {
             </Text>
             <MaterialIcons name="keyboard-arrow-down" size={24} color="#9CA3AF" />
           </TouchableOpacity>
+        </View>
+
+        {/* Other Difficulties - Large Description Field */}
+        <View className="mb-6">
+          <Text className="text-white mb-3">Describe other difficulties</Text>
+          <View className="bg-gray-700 rounded-xl border border-gray-600">
+            <TextInput
+              multiline
+              numberOfLines={6}
+              style={{
+                color: 'white',
+                paddingHorizontal: 12,
+                paddingVertical: 12,
+                minHeight: 160,
+                textAlignVertical: 'top',
+              }}
+              placeholder="Add any other health or environmental difficulties you face..."
+              placeholderTextColor="#9CA3AF"
+              value={settings.otherDifficulties ?? ''}
+              onChangeText={(txt) => setSettings((prev) => ({ ...prev, otherDifficulties: txt }))}
+            />
+          </View>
         </View>
 
           {/* Save Button */}

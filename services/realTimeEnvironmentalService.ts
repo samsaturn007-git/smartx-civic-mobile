@@ -262,3 +262,40 @@ export const subscribeToEnvironmentalUpdates = (
 
   return () => clearInterval(interval);
 };
+
+// Location-based fetch (lat/lon). Uses nearest known city factors or defaults.
+export const fetchRealTimeEnvironmentalDataByCoords = async (
+  lat: number,
+  lon: number
+): Promise<RealTimeEnvironmentalData> => {
+  // Find nearest city from CITY_COORDINATES
+  let nearestCity: string = 'pune';
+  let bestDist = Infinity;
+  for (const [city, coords] of Object.entries(CITY_COORDINATES)) {
+    const dLat = lat - coords.lat;
+    const dLon = lon - coords.lon;
+    const dist = Math.sqrt(dLat * dLat + dLon * dLon);
+    if (dist < bestDist) {
+      bestDist = dist;
+      nearestCity = city;
+    }
+  }
+  // Reuse city-based generator for realism
+  return generateRealisticData(nearestCity);
+};
+
+export const subscribeToEnvironmentalUpdatesByCoords = (
+  lat: number,
+  lon: number,
+  callback: (data: RealTimeEnvironmentalData) => void
+) => {
+  const interval = setInterval(async () => {
+    try {
+      const data = await fetchRealTimeEnvironmentalDataByCoords(lat, lon);
+      callback(data);
+    } catch (error) {
+      console.error('Error in real-time update (coords):', error);
+    }
+  }, 60000);
+  return () => clearInterval(interval);
+};

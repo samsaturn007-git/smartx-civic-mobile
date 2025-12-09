@@ -3,18 +3,15 @@ import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useCity } from '../providers/CityProvider';
-import CitySelector from './CitySelector';
 
 interface ReusableHeaderProps {
   title: string;
   goBack?: boolean;
-  showCitySelector?: boolean;
+  showCitySelector?: boolean; // deprecated: default false, using live location
 }
 
-export default function ReusableHeader({ title, goBack = false, showCitySelector = true }: ReusableHeaderProps) {
+export default function ReusableHeader({ title, goBack = false, showCitySelector = false }: ReusableHeaderProps) {
   const router = useRouter();
-  const { selectedCity, selectedCityLabel, cities, setSelectedCity } = useCity();
 
   return (
     <View className="bg-gray-800/95 backdrop-blur-lg border-b border-gray-700/30">
@@ -37,19 +34,12 @@ export default function ReusableHeader({ title, goBack = false, showCitySelector
           <Text className="text-white text-xl font-bold">{title}</Text>
         </View>
 
-        {/* Right side - City selector */}
+        {/* Right side - Live location indicator (City selector removed) */}
         <View className="flex-1 items-end">
-          {showCitySelector ? (
-            <View className="flex-row items-center">
-              <MaterialCommunityIcons name="map-marker" size={16} color="#60A5FA" />
-              <CitySelector
-                cities={cities}
-                selectedCity={selectedCity}
-                onCityChange={setSelectedCity}
-                compact={true}
-              />
-            </View>
-          ) : null}
+          <View className="flex-row items-center">
+            <MaterialCommunityIcons name="map-marker" size={16} color="#60A5FA" />
+            <Text className="text-gray-300 ml-2">Live Location</Text>
+          </View>
         </View>
       </View>
     </View>

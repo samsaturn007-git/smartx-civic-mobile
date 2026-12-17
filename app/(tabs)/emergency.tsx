@@ -13,8 +13,8 @@ import ReusableHeader from "../../components/ReusableHeader";
 import OpenStreetMap from "../../components/OpenStreetMap";
 import { Picker } from "@react-native-picker/picker";
 
-const GOOGLE_KEY = "REDACTED";
-const OPEN_WEATHER_KEY = "REDACTED";
+const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '';
+const OPEN_WEATHER_KEY = process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY || '';
 
 // TYPES
 type LatLng = { latitude: number; longitude: number };

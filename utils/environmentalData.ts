@@ -173,7 +173,7 @@ const generateMockData = (location: Location, timestamp: Date): WAQIResponse['da
 
 const fetchLocationAQI = async (location: string): Promise<WAQIResponse['data']> => {
   const normalizedLocation = normalizeLocation(location);
-  const apiKey = 'REDACTED';
+  const apiKey = process.env.EXPO_PUBLIC_WAQI_API_KEY || '';
   
   try {
     const response = await axios.get<WAQIResponse>(

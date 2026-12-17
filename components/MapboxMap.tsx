@@ -33,7 +33,7 @@ export default function MapboxMap({
   markers = [],
   onMarkerPress,
   style,
-  accessToken = 'REDACTED' // Default public token
+  accessToken = process.env.EXPO_PUBLIC_MAPBOX_TOKEN || ''
 }: MapboxMapProps) {
   const webViewRef = useRef<WebView>(null);
 

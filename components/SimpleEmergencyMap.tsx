@@ -82,7 +82,7 @@ export default function SimpleEmergencyMap() {
           setMapError(null);
           Alert.alert(
             'SUCCESS! 🎉',
-            'Google Maps is working perfectly!\n\nYour API key: REDACTED\n\nThe map is now functional in the Emergency tab!'
+            'The map is now functional in the Emergency tab!'
           );
         }}
 
@@ -133,11 +133,6 @@ export default function SimpleEmergencyMap() {
               {'\n'}✅ Markers: Displaying correctly
               {'\n'}✅ Emergency Tab: Fully functional
             </Text>
-            <View className="mt-4 p-3 bg-white/20 rounded-xl">
-              <Text className="text-white text-xs font-medium">
-                Your API Key: REDACTED
-              </Text>
-            </View>
           </LinearGradient>
         </View>
       )}

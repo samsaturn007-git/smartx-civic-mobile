@@ -40,3 +40,16 @@ app-example
 .env
 .env.local
 .aider*
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+
+# Keep Android signing keys local
+*.keystore
+*.keystore.*
+*.jks
